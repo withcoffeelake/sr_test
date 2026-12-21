@@ -164,7 +164,6 @@
     .kpi .label { font-size: 0.78rem; color: var(--muted); }
     .kpi .val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
 
-    /* API 입력 팝업 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -204,7 +203,6 @@
       </div>
     </header>
 
-    <!-- 1. 첫 화면 -->
     <section id="viewHome" class="card">
       <div class="row-between">
         <div>
@@ -222,7 +220,7 @@
       </div>
 
       <div class="row" style="margin-top:14px;">
-        <label class="sub">JSON 파일 경로</label>
+        <label class="sub">문제은행 파일</label>
         <input type="text" id="jsonPath" value="questions_1000.json" style="width:200px;" />
         <span id="bankInfo" class="sub"></span>
       </div>
@@ -243,7 +241,6 @@
       </div>
     </section>
 
-    <!-- 2. 시험 진행 화면 -->
     <section id="viewQuiz" class="card hidden">
       <div class="row-between">
         <div>
@@ -268,7 +265,6 @@
       </div>
     </section>
 
-    <!-- 3. 결과 화면 -->
     <section id="viewResult" class="card hidden">
       <div class="row-between">
         <div>
@@ -294,7 +290,6 @@
       <div id="resultReviewList"></div>
     </section>
 
-    <!-- 4. 저장된 결과 목록 화면 -->
     <section id="viewHistory" class="card hidden">
       <div class="row-between">
         <div>
@@ -310,7 +305,6 @@
     </section>
   </div>
 
-  <!-- API 입력 팝업 -->
   <div id="apiModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
     <div class="modal-card">
       <div class="row-between">
@@ -330,7 +324,7 @@
       <div class="field">
         <label class="row" style="font-weight:500;">
           <input type="checkbox" id="apiEnabledInput" />
-          <span>매 문항 API로 새 문제 실시간 생성 (실패 시 JSON 폴백)</span>
+          <span>매 문항 API로 새 문제 실시간 생성 (실패 시 문제은행 폴백)</span>
         </label>
       </div>
 
@@ -345,10 +339,10 @@
     const HISTORY_KEY = "sr_test_results_v2";
     const API_CFG_KEY = "sr_test_api_cfg_v1";
     const FALLBACK_QUESTIONS = [
-      { id: 1, atos: 2.0, type: "vocab", passage: "", prompt: "The puppy was very _____ after running around the yard all afternoon.", choices: ["exhausted", "shiny", "whisper", "polite"], answer: 0, explanation: "마당을 뛰어논 뒤의 상태이므로 '지친(exhausted)'이 자연스럽습니다." },
-      { id: 2, atos: 2.3, type: "comprehension", passage: "Leo packed a flashlight, two apples, and his blue notebook before walking to the treehouse.", prompt: "Why did Leo most likely pack a flashlight?", choices: ["To cook dinner", "To see in dim or dark areas", "To carry his apples", "To wash his notebook"], answer: 1, explanation: "손전등은 어두운 곳을 밝히기 위해 챙깁니다." },
-      { id: 3, atos: 3.5, type: "vocab", passage: "", prompt: "Please speak in a _____ voice because the baby is sleeping.", choices: ["loud", "gentle", "heavy", "empty"], answer: 1, explanation: "아기가 자고 있으므로 '부드럽고 낮은(gentle)' 목소리가 맞습니다." },
-      { id: 4, atos: 4.5, type: "comprehension", passage: "Although the museum was crowded, Maya lingered by the astronomy display, sketching the orbit diagrams in silence.", prompt: "What does 'lingered' mean in this sentence?", choices: ["Left in a hurry", "Stayed longer than needed", "Argued with a guide", "Closed the doors"], answer: 1, explanation: "오래 머물렀다는 뜻입니다." }
+      { id: 1, atos: 2.0, type: "vocab", passage: "", prompt: "The puppy was very _____ after running around the yard all afternoon.", choices: ["exhausted", "shiny", "whisper", "polite"], answer: 0, explanation: "마당을 뛰어논 뒤의 상태이므로 '지친(exhausted)'이 자연스럽습니다.", source: "fallback" },
+      { id: 2, atos: 2.3, type: "comprehension", passage: "Leo packed a flashlight, two apples, and his blue notebook before walking to the treehouse.", prompt: "Why did Leo most likely pack a flashlight?", choices: ["To cook dinner", "To see in dim or dark areas", "To carry his apples", "To wash his notebook"], answer: 1, explanation: "손전등은 어두운 곳을 밝히기 위해 챙깁니다.", source: "fallback" },
+      { id: 3, atos: 3.5, type: "vocab", passage: "", prompt: "Please speak in a _____ voice because the baby is sleeping.", choices: ["loud", "gentle", "heavy", "empty"], answer: 1, explanation: "아기가 자고 있으므로 '부드럽고 낮은(gentle)' 목소리가 맞습니다.", source: "fallback" },
+      { id: 4, atos: 4.5, type: "comprehension", passage: "Although the museum was crowded, Maya lingered by the astronomy display, sketching the orbit diagrams in silence.", prompt: "What does 'lingered' mean in this sentence?", choices: ["Left in a hurry", "Stayed longer than needed", "Argued with a guide", "Closed the doors"], answer: 1, explanation: "오래 머물렀다는 뜻입니다.", source: "fallback" }
     ];
 
     let bank = [];
@@ -358,31 +352,30 @@
 
     const $ = (id) => document.getElementById(id);
 
-    function getApiCfg() {
-      try {
-        return JSON.parse(localStorage.getItem(API_CFG_KEY) || "{}");
-      } catch {
-        return {};
-      }
+    function sourceLabel(source) {
+      if (source === "api") return "AI 실시간 생성";
+      if (source === "fallback") return "기본 샘플";
+      return "문제은행";
     }
 
+    function getApiCfg() {
+      try { return JSON.parse(localStorage.getItem(API_CFG_KEY) || "{}"); } catch { return {}; }
+    }
     function saveApiCfg(cfg) {
       localStorage.setItem(API_CFG_KEY, JSON.stringify(cfg));
       syncApiBadge();
     }
-
     function syncApiBadge() {
       const cfg = getApiCfg();
       const el = $("apiStatus");
       if (cfg.enabled && cfg.apiKey) {
-        el.textContent = "API 실시간 ON";
+        el.textContent = "AI 실시간 ON";
         el.className = "status-pill ok";
       } else {
-        el.textContent = "API OFF";
+        el.textContent = "AI 실시간 OFF";
         el.className = "status-pill";
       }
     }
-
     function openApiModal() {
       const cfg = getApiCfg();
       $("apiKeyInput").value = cfg.apiKey || "";
@@ -390,17 +383,13 @@
       $("apiEnabledInput").checked = Boolean(cfg.enabled && cfg.apiKey);
       $("apiModal").classList.remove("hidden");
     }
-
-    function closeApiModal() {
-      $("apiModal").classList.add("hidden");
-    }
+    function closeApiModal() { $("apiModal").classList.add("hidden"); }
 
     function showView(viewId) {
       ["viewHome", "viewQuiz", "viewResult", "viewHistory"].forEach((id) => {
         $(id).classList.toggle("hidden", id !== viewId);
       });
     }
-
     function setConnStatus(text, type = "") {
       const el = $("connStatus");
       el.textContent = text;
@@ -409,27 +398,28 @@
 
     function normalizeQuestion(q, i) {
       const choices = Array.isArray(q.choices) ? q.choices : (Array.isArray(q.options) ? q.options : []);
-      let answer = Number.isInteger(q.answer) ? q.answer : Number(q.correctIndex ?? q.answerIndex ?? 0);
-      if (typeof q.answer === "string") {
-        const idxLetter = ["A", "B", "C", "D"].indexOf(q.answer.trim().toUpperCase());
+      const rawAns = q.ans ?? q.answer ?? q.correctIndex ?? q.answerIndex ?? 0;
+      let answer = Number.isInteger(rawAns) ? rawAns : Number(rawAns);
+      if (typeof rawAns === "string") {
+        const idxLetter = ["A", "B", "C", "D"].indexOf(rawAns.trim().toUpperCase());
         if (idxLetter >= 0) answer = idxLetter;
         else {
-          const idxText = choices.indexOf(q.answer);
+          const idxText = choices.indexOf(rawAns);
           if (idxText >= 0) answer = idxText;
         }
       }
-      const rawAtos = Number(q.atos ?? q.ATOS ?? q.level_atos ?? q.difficulty ?? 2.5);
+      const rawAtos = Number(q.diff ?? q.atos ?? q.ATOS ?? q.level_atos ?? q.difficulty ?? 2.5);
       const atos = Number.isFinite(rawAtos) ? rawAtos : 2.5;
       return {
         id: q.id ?? `q_${i}_${Date.now()}`,
         atos,
         type: q.type ?? (q.passage || q.context ? "comprehension" : "vocab"),
         passage: q.passage ?? q.context ?? "",
-        prompt: q.prompt ?? q.question ?? q.text ?? "",
+        prompt: q.q ?? q.prompt ?? q.question ?? q.text ?? "",
         choices,
-        answer: Math.max(0, Math.min(answer, Math.max(0, choices.length - 1))),
-        explanation: q.explanation ?? q.rationale ?? "",
-        source: q.source || "json"
+        answer: Math.max(0, Math.min(Number.isFinite(answer) ? answer : 0, Math.max(0, choices.length - 1))),
+        explanation: q.explain ?? q.explanation ?? q.rationale ?? "",
+        source: q.source || "bank"
       };
     }
 
@@ -438,7 +428,7 @@
       if (location.protocol === "file:") {
         bank = [...FALLBACK_QUESTIONS];
         setConnStatus("로컬(file://) 제한", "warn");
-        $("bankInfo").textContent = "GitHub Pages에서 열면 JSON 자동 접속됩니다.";
+        $("bankInfo").textContent = "GitHub Pages에서 열면 문제은행이 자동 연결됩니다.";
         return false;
       }
       try {
@@ -447,16 +437,16 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const rawList = Array.isArray(data) ? data : (data.questions ?? data.items ?? []);
-        const list = rawList.map(normalizeQuestion).filter((q) => q.prompt && q.choices.length >= 2);
+        const list = rawList.map((item, i) => normalizeQuestion({ ...item, source: "bank" }, i)).filter((q) => q.prompt && q.choices.length >= 2);
         if (!list.length) throw new Error("유효한 문항 없음");
         bank = list;
         setConnStatus(`접속 성공 · ${bank.length}문항`, "ok");
-        $("bankInfo").textContent = `${file} 정상 연결됨 (${bank.length}문항)`;
+        $("bankInfo").textContent = `문제은행 정상 연결됨 (${bank.length}문항)`;
         return true;
       } catch (err) {
         bank = [...FALLBACK_QUESTIONS];
         setConnStatus(`접속 실패 (${err.message})`, "bad");
-        $("bankInfo").textContent = `폴백 샘플(${bank.length}문항)로 임시 대기 중`;
+        $("bankInfo").textContent = `기본 샘플(${bank.length}문항)로 임시 대기 중`;
         return false;
       }
     }
@@ -467,7 +457,8 @@
       if (!pool.length) return FALLBACK_QUESTIONS[0];
       const sorted = [...pool].sort((a, b) => Math.abs(a.atos - targetAtos) - Math.abs(b.atos - targetAtos));
       const top = sorted.slice(0, Math.min(8, sorted.length));
-      return { ...top[Math.floor(Math.random() * top.length)], source: "json" };
+      const picked = top[Math.floor(Math.random() * top.length)];
+      return { ...picked, source: picked.source || "bank" };
     }
 
     async function generateQuestionViaApi(targetAtos, step, usedPrompts) {
@@ -507,7 +498,7 @@
         const apiQ = await generateQuestionViaApi(targetAtos, step, usedPrompts);
         if (apiQ) return apiQ;
       } catch (err) {
-        console.warn("API 생성 실패, JSON 폴백 사용:", err);
+        console.warn("AI 실시간 생성 실패, 문제은행 폴백 사용:", err);
       }
       return pickFallbackQuestion(targetAtos, usedPrompts);
     }
@@ -539,7 +530,7 @@
       $("quizAtosBadge").textContent = `목표 난이도 ATOS ${quizState.currentAtos.toFixed(1)}`;
       $("progressFill").style.width = `${((step - 1) / quizState.total) * 100}%`;
       $("quizPassage").classList.add("hidden");
-      $("quizPrompt").textContent = "API로 새 문제를 불러오는 중입니다...";
+      $("quizPrompt").textContent = "문제를 준비하는 중입니다...";
       $("quizChoices").innerHTML = "";
       $("quizFeedback").textContent = "";
 
@@ -551,7 +542,7 @@
 
     function renderQuizQuestion(step) {
       const q = quizState.currentQ;
-      $("quizAtosBadge").textContent = `ATOS ${q.atos.toFixed(1)} · ${q.source === "api" ? "실시간 API" : "JSON"}`;
+      $("quizAtosBadge").textContent = `ATOS ${q.atos.toFixed(1)} · ${sourceLabel(q.source)}`;
       if (q.passage) {
         $("quizPassage").textContent = q.passage;
         $("quizPassage").classList.remove("hidden");
@@ -660,7 +651,7 @@
         div.className = "review-item";
         div.innerHTML = `
           <div><strong>Q${i + 1}.</strong> ${r.prompt} <span class="${r.ok ? "ok-text" : "bad-text"}">[${r.ok ? "정답" : "오답"}]</span></div>
-          <div class="sub">내 선택: ${r.choices[r.picked] ?? "-"} / 정답: ${r.choices[r.answer]} · ATOS ${r.atos} · ${r.source === "api" ? "API" : "JSON"}</div>
+          <div class="sub">내 선택: ${r.choices[r.picked] ?? "-"} / 정답: ${r.choices[r.answer]} · ATOS ${r.atos} · ${sourceLabel(r.source)}</div>
           ${r.explanation ? `<div class="sub">${r.explanation}</div>` : ""}
         `;
         list.appendChild(div);
@@ -740,7 +731,6 @@
       });
     }
 
-    // 이벤트 연결
     $("btnOpenApiModal").addEventListener("click", openApiModal);
     $("btnCloseApiModal").addEventListener("click", closeApiModal);
     $("apiModal").addEventListener("click", (e) => { if (e.target === $("apiModal")) closeApiModal(); });
