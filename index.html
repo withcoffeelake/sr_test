@@ -119,7 +119,6 @@ const BANK_1000 = (() => {
       explain = base.explain;
     }
 
-    // 선택지 셔플 후 정답 인덱스 계산
     const tagged = rawChoices.map((c, idx) => ({ c, ok: idx === 0 }));
     for (let k = tagged.length - 1; k > 0; k--) {
       const j = Math.floor(rng() * (k + 1));
@@ -294,12 +293,12 @@ function renderStart() {
   const seenCount = state.seenIds.length;
   document.getElementById("app").innerHTML = `
     <div class="row">
-      <span class="badge">SR 실전형 v5 · 1,000문항 은행</span>
+      <span class="badge">SR 실전형 v5.1 · 1,000문항 은행</span>
       <span class="muted">누적 풀이 기록: ${seenCount} / 1000</span>
     </div>
     <h2 style="margin:12px 0 6px">영어 Star Reading 모의 진단</h2>
     <p class="muted" style="line-height:1.6">
-      전 난이도(ATOS 0.5~11.0) 1,000문항 은행과 영구 중복 방지를 탑재했습니다. AI가 503/429일 때는 지연 없이 바로 내장 은행으로 전환합니다.
+      전 난이도(ATOS 0.5~11.0) 1,000문항 은행과 영구 중복 방지를 탑재했습니다. AI가 503/429이거나 스키마가 달라도 유연 매핑 후 즉시 폴백합니다.
     </p>
     <div style="display:grid;gap:12px;margin-top:14px">
       ${renderStatusBox()}
@@ -371,7 +370,6 @@ function pickFrom1000Bank(targetAtos, type) {
   const blocked = new Set([...state.usedBankIds, ...state.seenIds]);
   let pool = BANK_1000.filter(x => !blocked.has(x.id));
   if (pool.length < 20) {
-    // 1,000개를 거의 다 소진한 경우 이번 세션 제외하고 이력 리셋
     state.seenIds = [];
     localStorage.removeItem(SEEN_KEY);
     pool = BANK_1000.filter(x => !state.usedBankIds.includes(x.id));
@@ -381,7 +379,6 @@ function pickFrom1000Bank(targetAtos, type) {
     }
   }
 
-  // 난이도 근접도 + 미세 랜덤으로 동일 패턴 연속 방지
   const candidates = pool
     .map(item => {
       const typePen = item.type === type ? 0 : 0.5;
@@ -401,7 +398,8 @@ function extractJsonText(apiJson) {
   const parts = apiJson?.candidates?.[0]?.content?.parts || [];
   const raw = parts.map(p => p.text || "").join("").trim();
   const cleaned = raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/, "").trim();
-  return JSON.parse(cleaned);
+  const parsed = JSON.parse(cleaned);
+  return Array.isArray(parsed) ? parsed[0] : parsed;
 }
 
 async function callModelOnce(model, prompt, signal) {
@@ -416,8 +414,22 @@ async function callModelOnce(model, prompt, signal) {
   });
   if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
   const j = await res.json();
-  const parsed = extractJsonText(j);
-  if (!parsed.q || !Array.isArray(parsed.choices) || parsed.choices.length !== 4) throw new Error("Bad schema");
+  const raw = extractJsonText(j);
+
+  const ansRaw = typeof raw?.ans === "number" ? raw.ans : (typeof raw?.answer === "number" ? raw.answer : 0);
+  const parsed = {
+    type: raw?.type || "vocab",
+    diff: Number(raw?.diff) || 2.0,
+    q: raw?.q || raw?.question || raw?.stem || "",
+    choices: Array.isArray(raw?.choices) ? raw.choices : (Array.isArray(raw?.options) ? raw.options : []),
+    ans: ansRaw,
+    explain: raw?.explain || raw?.explanation || ""
+  };
+
+  if (!parsed.q || !Array.isArray(parsed.choices) || parsed.choices.length < 2) {
+    console.warn("실제 AI 응답 원본(Bad schema):", raw);
+    throw new Error("Bad schema");
+  }
   return parsed;
 }
 
