@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Star Reading 실전형 모의 진단 (연결 점검 포함)</title>
+  <title>Star Reading 실전형 모의 진단 (1,000문항 은행 · 고속 폴백)</title>
   <style>
     :root {
       --bg: #f6f8fb; --card: #ffffff; --text: #18202c; --muted: #5c687a;
@@ -47,41 +47,112 @@
   <div class="card" id="app"></div>
 </div>
 <script>
+// 503/429가 잦은 gemini-flash-latest는 제외하고 경량 모델만 사용
 const MODEL_CANDIDATES = [
   "gemini-flash-lite-latest",
-  "gemini-3.5-flash-lite",
-  "gemini-flash-latest",
-  "gemini-3.1-flash-lite"
+  "gemini-3.5-flash-lite"
 ];
 
-const BANK = [
-  { id:"b1",  type:"vocab", diff:0.8, q:"A dog can _____.", choices:["bark","fly","swim","read"], ans:0, explain:"개는 짖습니다(bark)." },
-  { id:"b2",  type:"vocab", diff:1.0, q:"The sun is bright in the _____.", choices:["sky","bed","shoe","cup"], ans:0, explain:"해는 하늘(sky)에 있습니다." },
-  { id:"b3",  type:"comp",  diff:1.2, q:"Ben has a red ball. He plays in the yard.\nWhere does Ben play?", choices:["In the yard","In a pool","On a bus","At school"], ans:0, explain:"지문에 yard에서 논다고 되어 있습니다." },
-  { id:"b4",  type:"vocab", diff:1.4, q:"Please open the _____ and come in.", choices:["door","soup","cloud","sock"], ans:0, explain:"안으로 들어오려면 문(door)을 엽니다." },
-  { id:"b5",  type:"vocab", diff:1.6, q:"Tom is _____ because he got a new bike.", choices:["happy","angry","tired","hungry"], ans:0, explain:"새 자전거를 받아 기분이 좋은 상태는 happy입니다." },
-  { id:"b6",  type:"comp",  diff:1.8, q:"Lily drinks milk before bed.\nWhen does Lily drink milk?", choices:["Before bed","At lunch","In the rain","On a train"], ans:0, explain:"자기 전(before bed)에 마신다고 했습니다." },
-  { id:"b7",  type:"vocab", diff:2.0, q:"The cat sat on the soft _____.", choices:["mat","rock","cloud","train"], ans:0, explain:"부드러운 바닥 깔개는 mat입니다." },
-  { id:"b8",  type:"vocab", diff:2.2, q:"We use a _____ to write on paper.", choices:["pencil","plate","pillow","brush"], ans:0, explain:"종이에 글씨를 쓸 때는 연필(pencil)을 씁니다." },
-  { id:"b9",  type:"comp",  diff:2.4, q:"Mia put on her coat and boots. It was cold outside.\nWhat did Mia wear?", choices:["A coat and boots","A swimsuit","Sunglasses","Shorts"], ans:0, explain:"추운 날 입은 것은 coat와 boots입니다." },
-  { id:"b10", type:"vocab", diff:2.6, q:"Birds build a _____ in the tree.", choices:["nest","sink","rug","lamp"], ans:0, explain:"새는 나무 위에 둥지(nest)를 짓습니다." },
-  { id:"b11", type:"vocab", diff:2.8, q:"Please _____ your hands before dinner.", choices:["wash","draw","hide","throw"], ans:0, explain:"식사 전에는 손을 씻어야(wash) 합니다." },
-  { id:"b12", type:"comp",  diff:3.0, q:"Sam missed the bus, so he walked to school.\nHow did Sam get to school?", choices:["By walking","By boat","By plane","By taxi"], ans:0, explain:"버스를 놓쳐 걸어서(walked) 갔습니다." },
-  { id:"b13", type:"vocab", diff:3.2, q:"The ice cream began to _____ in the hot sun.", choices:["melt","freeze","bounce","whisper"], ans:0, explain:"더운 햇빛 아래에서 아이스크림이 녹습니다(melt)." },
-  { id:"b14", type:"vocab", diff:3.5, q:"After running far, Leo felt _____.", choices:["tired","loud","empty","tall"], ans:0, explain:"멀리 달린 뒤에는 피곤합니다(tired)." },
-  { id:"b15", type:"comp",  diff:3.8, q:"Anna planted seeds in spring and watered them every day. By summer, flowers bloomed.\nWhy did flowers bloom?", choices:["Care and water","Strong wind","Closed doors","Snow"], ans:0, explain:"씨앗을 심고 매일 물을 준 결과입니다." },
-  { id:"b16", type:"vocab", diff:4.1, q:"The library is a _____ place for studying.", choices:["quiet","noisy","slippery","crowded"], ans:0, explain:"공부하기 좋은 도서관은 조용합니다(quiet)." },
-  { id:"b17", type:"vocab", diff:4.5, q:"Her answer was _____, so everyone understood.", choices:["clear","vague","heavy","rare"], ans:0, explain:"모두가 이해했으므로 분명한(clear) 답입니다." },
-  { id:"b18", type:"comp",  diff:4.9, q:"The museum was closed on Monday, so the class visited on Tuesday instead.\nWhen did they visit?", choices:["Tuesday","Monday","Sunday","Friday"], ans:0, explain:"대신 화요일(Tuesday)에 방문했습니다." },
-  { id:"b19", type:"vocab", diff:5.3, q:"We should _____ water during a dry summer.", choices:["conserve","spill","ignore","borrow"], ans:0, explain:"가뭄에는 물을 아껴 써야(conserve) 합니다." },
-  { id:"b20", type:"vocab", diff:5.8, q:"The puzzle was _____, taking almost an hour.", choices:["tricky","tiny","plain","neat"], ans:0, explain:"한 시간 가까이 걸렸으므로 까다로운(tricky) 문제입니다." },
-  { id:"b21", type:"comp",  diff:6.3, q:"Although the forecast predicted rain, the sky stayed clear all afternoon.\nWhat happened?", choices:["No rain fell","Heavy storms hit","Snow began","Night came early"], ans:0, explain:"예보와 달리 오후 내내 맑았습니다." },
-  { id:"b22", type:"vocab", diff:6.8, q:"Scientists _____ the results before publishing.", choices:["verify","erase","delay","scatter"], ans:0, explain:"발표 전에 결과를 검증합니다(verify)." },
-  { id:"b23", type:"vocab", diff:7.5, q:"The speech was _____, avoiding empty slogans.", choices:["substantive","trivial","awkward","brittle"], ans:0, explain:"공허한 구호를 피한 실질적인(substantive) 연설입니다." },
-  { id:"b24", type:"comp",  diff:8.2, q:"Higher fuel prices led commuters to share rides more often.\nWhat is the main effect?", choices:["More carpooling","Fewer roads","Longer nights","Cheaper cars"], ans:0, explain:"연료비 상승으로 카풀·합승이 늘었습니다." }
+// 난이도 구간별 어휘/지문 템플릿 풀 (1,000문항 조합용)
+const BAND_ITEMS = [
+  // ATOS 0.5 ~ 2.0 (초1~2 기초)
+  { diff:0.8, type:"vocab", word:"bark", meaning:"짖다", subj:"A dog", frame:"can _____.", distractor:["fly","swim","read"], passage:"A dog can bark loudly.", q:"What can the dog do?", ansText:"Bark loudly", wrong:["Fly in the sky","Swim in soup","Read a book"], explain:"개는 크게 짖습니다(bark)." },
+  { diff:1.0, type:"vocab", word:"sky", meaning:"하늘", subj:"The sun", frame:"is bright in the _____.", distractor:["bed","shoe","cup"], passage:"The sun is bright in the blue sky.", q:"Where is the sun?", ansText:"In the blue sky", wrong:["Under a bed","Inside a shoe","In a cup"], explain:"해는 하늘(sky)에 있습니다." },
+  { diff:1.2, type:"vocab", word:"door", meaning:"문", subj:"Please open", frame:"the _____ and come in.", distractor:["soup","cloud","sock"], passage:"Ben opens the front door and waves.", q:"What does Ben open?", ansText:"The front door", wrong:["A bowl of soup","A white cloud","A wet sock"], explain:"안으로 들어오려면 문(door)을 엽니다." },
+  { diff:1.4, type:"vocab", word:"happy", meaning:"행복한", subj:"Tom", frame:"is _____ with his new bike.", distractor:["angry","tired","hungry"], passage:"Tom smiles because he has a new bike.", q:"How does Tom feel?", ansText:"Happy", wrong:["Angry","Sleepy","Hungry"], explain:"새 자전거를 얻어 기쁜 상태는 happy입니다." },
+  { diff:1.6, type:"vocab", word:"milk", meaning:"우유", subj:"Lily", frame:"drinks warm _____ before bed.", distractor:["sand","rock","glue"], passage:"Lily drinks a cup of milk at night.", q:"When does Lily drink milk?", ansText:"At night", wrong:["At breakfast","In the yard","On a bus"], explain:"밤에 우유(milk)를 마십니다." },
+  { diff:1.8, type:"vocab", word:"mat", meaning:"깔개", subj:"The cat", frame:"sat on the soft _____.", distractor:["train","cloud","lamp"], passage:"A gray cat sleeps on a soft mat.", q:"Where does the cat sleep?", ansText:"On a soft mat", wrong:["On a train","In a cloud","Inside a lamp"], explain:"부드러운 깔개(mat) 위에 있습니다." },
+  // ATOS 2.1 ~ 4.0 (초2~4 초중급)
+  { diff:2.2, type:"vocab", word:"pencil", meaning:"연필", subj:"We use", frame:"a _____ to write on paper.", distractor:["plate","pillow","spoon"], passage:"Mia sharpens her yellow pencil before class.", q:"Why does Mia sharpen her pencil?", ansText:"Before class", wrong:["After dinner","In the pool","On a boat"], explain:"수업 전에 연필(pencil)을 깎습니다." },
+  { diff:2.5, type:"vocab", word:"nest", meaning:"둥지", subj:"Birds build", frame:"a _____ high in the tree.", distractor:["sink","rug","oven"], passage:"Two robins carry twigs to build a nest.", q:"What are the robins making?", ansText:"A nest", wrong:["A kitchen sink","A bath rug","A toy car"], explain:"나뭇가지를 모아 둥지(nest)를 만듭니다." },
+  { diff:2.8, type:"vocab", word:"wash", meaning:"씻다", subj:"Please", frame:"_____ your hands before dinner.", distractor:["hide","throw","fold"], passage:"Sam washes his hands with soap and water.", q:"What does Sam use to wash?", ansText:"Soap and water", wrong:["Sand and glue","Paper and tape","Snow and rocks"], explain:"비누와 물로 손을 씻습니다(wash)." },
+  { diff:3.2, type:"vocab", word:"melt", meaning:"녹다", subj:"Ice cream", frame:"will _____ in the hot sun.", distractor:["freeze","bounce","whisper"], passage:"The snowman began to melt when spring arrived.", q:"Why did the snowman melt?", ansText:"Spring arrived", wrong:["It snowed hard","The bell rang","A bird sang"], explain:"봄이 되어 눈사람이 녹았습니다(melt)." },
+  { diff:3.6, type:"vocab", word:"tired", meaning:"피곤한", subj:"After the race", frame:", Leo felt very _____.", distractor:["loud","empty","tall"], passage:"Leo ran three laps and sat on the bench to rest.", q:"Why did Leo sit down?", ansText:"To rest after running", wrong:["To paint a wall","To buy shoes","To feed a fish"], explain:"달린 뒤 쉬기 위해 앉았습니다." },
+  { diff:3.9, type:"vocab", word:"quiet", meaning:"조용한", subj:"The library", frame:"is a _____ place to read.", distractor:["noisy","slippery","crowded"], passage:"Students whisper in the library so others can study.", q:"Why do students whisper?", ansText:"So others can study", wrong:["To wake the coach","To open the gate","To dry their coats"], explain:"다른 학생의 공부를 방해하지 않으려고 조용히 합니다." },
+  // ATOS 4.1 ~ 6.5 (초5~중등)
+  { diff:4.4, type:"vocab", word:"clear", meaning:"명확한", subj:"Her answer", frame:"was _____, so everyone agreed.", distractor:["vague","heavy","rare"], passage:"The teacher gave clear steps for the science project.", q:"What helped students follow the project?", ansText:"Clear steps", wrong:["Secret codes","Broken tools","Long riddles"], explain:"분명한(clear) 안내 덕분에 이해하기 쉬웠습니다." },
+  { diff:4.9, type:"vocab", word:"conserve", meaning:"아끼다", subj:"We should", frame:"_____ water during a drought.", distractor:["spill","ignore","borrow"], passage:"The town asked residents to conserve electricity this summer.", q:"What did the town request?", ansText:"Saving electricity", wrong:["Washing cars daily","Leaving lights on","Buying more heaters"], explain:"전기를 아껴 쓰도록(conserve) 요청했습니다." },
+  { diff:5.5, type:"vocab", word:"tricky", meaning:"까다로운", subj:"The riddle", frame:"was _____, taking ten minutes.", distractor:["tiny","plain","neat"], passage:"Although the math puzzle was tricky, Hana solved it.", q:"How did Hana handle the puzzle?", ansText:"She solved it", wrong:["She tore it up","She slept through it","She sold it"], explain:"까다로운(tricky) 문제였지만 해결했습니다." },
+  { diff:6.2, type:"vocab", word:"verify", meaning:"검증하다", subj:"Scientists", frame:"_____ data before publishing.", distractor:["erase","delay","scatter"], passage:"The editor asked the team to verify every quotation.", q:"What did the editor want checked?", ansText:"Every quotation", wrong:["The cover color","The parking map","The ad budget"], explain:"인용문을 사실 확인(verify)하라고 했습니다." },
+  // ATOS 6.6 ~ 11.0 (고등/성인/상위권)
+  { diff:7.2, type:"vocab", word:"substantive", meaning:"실질적인", subj:"The report", frame:"offered _____ evidence, not slogans.", distractor:["trivial","awkward","brittle"], passage:"Her testimony introduced substantive revisions to the draft.", q:"What effect did her testimony have?", ansText:"Substantive revisions", wrong:["No changes at all","Shorter lunches","Delayed voting"], explain:"실질적인(substantive) 수정이 이루어졌습니다." },
+  { diff:8.3, type:"vocab", word:"ambiguous", meaning:"모호한", subj:"The clause", frame:"remained _____, inviting disputes.", distractor:["explicit","sturdy","frugal"], passage:"Because the contract was ambiguous, both sides sought counsel.", q:"Why did both sides consult lawyers?", ansText:"Unclear contract wording", wrong:["Expired signatures","Missing stamps","Lower prices"], explain:"모호한(ambiguous) 조항 때문에 해석 다툼이 생겼습니다." },
+  { diff:9.4, type:"vocab", word:"mitigate", meaning:"완화하다", subj:"Levees help", frame:"_____ flood damage along the basin.", distractor:["aggravate","fabricate","simulate"], passage:"Early vaccination campaigns mitigated severe winter outbreaks.", q:"What did early campaigns achieve?", ansText:"Reduced outbreak severity", wrong:["Higher travel costs","Longer winters","Fewer clinics"], explain:"피해 규모를 완화했습니다(mitigate)." },
+  { diff:10.5, type:"vocab", word:"ephemeral", meaning:"덧없는", subj:"Fame can be", frame:"_____, fading faster than expected.", distractor:["perennial","austere","candid"], passage:"The exhibit highlighted ephemeral street art erased by rain.", q:"Why was the street art ephemeral?", ansText:"Rain washed it away", wrong:["Stone carvers built it","Museums locked it","It glowed at night"], explain:"비로 사라지는 일시적·덧없는(ephemeral) 예술이었습니다." }
 ];
 
-const STORAGE_KEY = "sr_k12_save_v4";
+const CONTEXT_ACTORS = ["Maya","Noah","Chloe","Liam","Sora","Joon","Elena","Owen"];
+const CONTEXT_PLACES = ["at school","in the park","at home","on the bus","in the library","by the river"];
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// 결정론적 1,000문항 은행 생성 (전 ATOS 구간 커버)
+const BANK_1000 = (() => {
+  const list = [];
+  for (let i = 0; i < 1000; i++) {
+    const rng = mulberry32(20261222 + i * 7919);
+    const base = BAND_ITEMS[i % BAND_ITEMS.length];
+    const jitter = (rng() - 0.5) * 0.45;
+    const diff = Number(Math.max(0.5, Math.min(11.0, base.diff + jitter)).toFixed(1));
+    const actor = CONTEXT_ACTORS[Math.floor(rng() * CONTEXT_ACTORS.length)];
+    const place = CONTEXT_PLACES[Math.floor(rng() * CONTEXT_PLACES.length)];
+    const isComp = (i % 3 === 2);
+
+    let qText, rawChoices, explain;
+    if (!isComp) {
+      qText = i % 2 === 0
+        ? `${base.subj} ${base.frame} (${actor}, ${place})`
+        : `${actor} says ${place}: "${base.subj} ${base.frame}"`;
+      rawChoices = [base.word, ...base.distractor];
+      explain = `${base.explain} (${base.word} = ${base.meaning})`;
+    } else {
+      qText = `${base.passage} (${actor} read this ${place}.)\n${base.q}`;
+      rawChoices = [base.ansText, ...base.wrong];
+      explain = base.explain;
+    }
+
+    // 선택지 셔플 후 정답 인덱스 계산
+    const tagged = rawChoices.map((c, idx) => ({ c, ok: idx === 0 }));
+    for (let k = tagged.length - 1; k > 0; k--) {
+      const j = Math.floor(rng() * (k + 1));
+      [tagged[k], tagged[j]] = [tagged[j], tagged[k]];
+    }
+    const ans = tagged.findIndex(x => x.ok);
+
+    list.push({
+      id: `q${i + 1}`,
+      type: isComp ? "comp" : "vocab",
+      diff,
+      q: qText,
+      choices: tagged.map(x => x.c),
+      ans,
+      explain
+    });
+  }
+  return list;
+})();
+
+const STORAGE_KEY = "sr_k12_save_v5";
+const SEEN_KEY = "sr_seen_ids_v1";
+
+function loadSeenIds() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]");
+    return Array.isArray(arr) ? arr : [];
+  } catch (_) { return []; }
+}
+function saveSeenIds(arr) {
+  localStorage.setItem(SEEN_KEY, JSON.stringify(arr.slice(-950)));
+}
+
 let state = {
   apiKey: localStorage.getItem("sr_gemini_key") || "",
   mode: "exam",
@@ -93,6 +164,7 @@ let state = {
   streakWrong: 0,
   logs: [],
   usedBankIds: [],
+  seenIds: loadSeenIds(),
   recent: [],
   current: null,
   startTs: 0,
@@ -151,6 +223,7 @@ function saveProgress() {
     offset: state.offset, totalQ: state.totalQ, step: state.step,
     streakWrong: state.streakWrong, logs: state.logs, usedBankIds: state.usedBankIds
   }));
+  saveSeenIds(state.seenIds);
 }
 
 function renderStatusBox() {
@@ -172,26 +245,26 @@ async function checkAIConnection(keyOverride = null) {
   localStorage.setItem("sr_gemini_key", key);
 
   if (!key) {
-    state.aiStatus = { state: "warn", label: "생성 불가 (키 없음)", detail: "내장 은행 24문항으로만 진행됩니다." };
+    state.aiStatus = { state: "warn", label: "내장 1,000문항 전용", detail: "API 키 없이도 전 구간 중복 방지 은행으로 진행됩니다." };
     renderStart();
     return false;
   }
 
-  state.aiStatus = { state: "idle", label: "확인 중...", detail: "모델 응답을 점검하고 있습니다." };
+  state.aiStatus = { state: "idle", label: "확인 중...", detail: "경량 모델 응답을 점검하고 있습니다." };
   renderStart();
 
   let lastErr = "";
   for (const model of MODEL_CANDIDATES) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const timer = setTimeout(() => ctrl.abort(), 5000);
     try {
       const res = await fetch(buildGenerateUrl(model, key), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: ctrl.signal,
         body: JSON.stringify({
-          contents: [{ parts: [{ text: "Reply with OK only." }] }],
-          generationConfig: { maxOutputTokens: 8, temperature: 0 }
+          contents: [{ parts: [{ text: "OK" }] }],
+          generationConfig: { maxOutputTokens: 4, temperature: 0 }
         })
       });
       clearTimeout(timer);
@@ -203,15 +276,14 @@ async function checkAIConnection(keyOverride = null) {
       lastErr = `${model} HTTP ${res.status}`;
     } catch (e) {
       clearTimeout(timer);
-      lastErr = e.name === "AbortError" ? `${model} 시간초과` : `${model} 네트워크 오류`;
+      lastErr = e.name === "AbortError" ? `${model} 시간초과` : `${model} 오류`;
     }
   }
 
-  const isBusy = lastErr.includes("503") || lastErr.includes("429");
   state.aiStatus = {
-    state: isBusy ? "warn" : "bad",
-    label: isBusy ? "일시 생성 불가" : "생성 불가",
-    detail: `${lastErr} — 시작 시 내장 은행으로 자동 전환됩니다.`
+    state: "warn",
+    label: "은행 즉시 전환",
+    detail: `${lastErr} — 1,000문항 내장 은행으로 빠르게 출제됩니다.`
   };
   renderStart();
   return false;
@@ -219,19 +291,20 @@ async function checkAIConnection(keyOverride = null) {
 
 function renderStart() {
   const saved = localStorage.getItem(STORAGE_KEY);
+  const seenCount = state.seenIds.length;
   document.getElementById("app").innerHTML = `
     <div class="row">
-      <span class="badge">SR 실전형 v4.2 · 연결 점검</span>
-      <span class="muted">1문항 순차 · 503 재시도 · 24문항 은행</span>
+      <span class="badge">SR 실전형 v5 · 1,000문항 은행</span>
+      <span class="muted">누적 풀이 기록: ${seenCount} / 1000</span>
     </div>
     <h2 style="margin:12px 0 6px">영어 Star Reading 모의 진단</h2>
     <p class="muted" style="line-height:1.6">
-      시작 전에 AI 문제 생성 가능 여부를 바로 확인할 수 있습니다.
+      전 난이도(ATOS 0.5~11.0) 1,000문항 은행과 영구 중복 방지를 탑재했습니다. AI가 503/429일 때는 지연 없이 바로 내장 은행으로 전환합니다.
     </p>
     <div style="display:grid;gap:12px;margin-top:14px">
       ${renderStatusBox()}
-      <label class="muted">Gemini API Key (브라우저 로컬 저장)<br/>
-        <input id="apiKeyInput" type="password" style="width:100%;margin-top:4px" value="${state.apiKey}" placeholder="API 키 입력 (비워두면 내장 은행만 사용)" />
+      <label class="muted">Gemini API Key (브라우저 로컬 저장 · 비워도 가능)<br/>
+        <input id="apiKeyInput" type="password" style="width:100%;margin-top:4px" value="${state.apiKey}" placeholder="API 키 입력 (비워두면 1,000문항 은행만 사용)" />
       </label>
       <div class="row" style="justify-content:flex-start">
         <select id="modeSelect">
@@ -254,9 +327,16 @@ function renderStart() {
       <div class="row" style="justify-content:flex-start;margin-top:4px">
         <button class="primary" onclick="startNew()">새 진단 시작</button>
         ${saved ? `<button class="secondary" onclick="resumeSaved()">이어하기</button>` : ""}
+        <button class="secondary" onclick="resetSeenHistory()">중복 기록 초기화</button>
       </div>
     </div>
   `;
+}
+
+function resetSeenHistory() {
+  state.seenIds = [];
+  localStorage.removeItem(SEEN_KEY);
+  renderStart();
 }
 
 function startNew() {
@@ -277,6 +357,7 @@ function resumeSaved() {
   const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
   Object.assign(state, raw);
   state.apiKey = localStorage.getItem("sr_gemini_key") || state.apiKey;
+  state.seenIds = loadSeenIds();
   state.lastApiError = "";
   loadQuestion();
 }
@@ -286,19 +367,33 @@ function pickType() {
   return Math.random() < vocabRatio ? "vocab" : "comp";
 }
 
-function pickFallback(targetAtos, type) {
-  let pool = BANK.filter(x => !state.usedBankIds.includes(x.id));
-  if (!pool.length) {
-    state.usedBankIds = [];
-    pool = [...BANK];
+function pickFrom1000Bank(targetAtos, type) {
+  const blocked = new Set([...state.usedBankIds, ...state.seenIds]);
+  let pool = BANK_1000.filter(x => !blocked.has(x.id));
+  if (pool.length < 20) {
+    // 1,000개를 거의 다 소진한 경우 이번 세션 제외하고 이력 리셋
+    state.seenIds = [];
+    localStorage.removeItem(SEEN_KEY);
+    pool = BANK_1000.filter(x => !state.usedBankIds.includes(x.id));
+    if (!pool.length) {
+      state.usedBankIds = [];
+      pool = [...BANK_1000];
+    }
   }
-  pool.sort((a, b) => {
-    const typePenaltyA = a.type === type ? 0 : 0.6;
-    const typePenaltyB = b.type === type ? 0 : 0.6;
-    return (Math.abs(a.diff - targetAtos) + typePenaltyA) - (Math.abs(b.diff - targetAtos) + typePenaltyB);
-  });
-  const chosen = pool[0];
+
+  // 난이도 근접도 + 미세 랜덤으로 동일 패턴 연속 방지
+  const candidates = pool
+    .map(item => {
+      const typePen = item.type === type ? 0 : 0.5;
+      const score = Math.abs(item.diff - targetAtos) + typePen + Math.random() * 0.35;
+      return { item, score };
+    })
+    .sort((a, b) => a.score - b.score);
+
+  const chosen = candidates[Math.floor(Math.random() * Math.min(5, candidates.length))].item;
   state.usedBankIds.push(chosen.id);
+  state.seenIds.push(chosen.id);
+  saveSeenIds(state.seenIds);
   return { ...chosen };
 }
 
@@ -310,23 +405,15 @@ function extractJsonText(apiJson) {
 }
 
 async function callModelOnce(model, prompt, signal) {
-  const delays = [0, 1500];
-  let res = null;
-
-  for (let i = 0; i < delays.length; i++) {
-    if (delays[i]) await new Promise(r => setTimeout(r, delays[i]));
-    res = await fetch(buildGenerateUrl(model, state.apiKey), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal,
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.65 }
-      })
-    });
-    if (res.status !== 503 && res.status !== 429) break;
-  }
-
+  const res = await fetch(buildGenerateUrl(model, state.apiKey), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal,
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.65 }
+    })
+  });
   if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
   const j = await res.json();
   const parsed = extractJsonText(j);
@@ -348,7 +435,7 @@ Return ONLY JSON: {"type":"${type}","diff":${targetAtos.toFixed(1)},"q":"...","c
   let lastErr = "";
   for (const model of MODEL_CANDIDATES) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const timer = setTimeout(() => ctrl.abort(), 5500);
     try {
       const q = await callModelOnce(model, prompt, ctrl.signal);
       clearTimeout(timer);
@@ -366,11 +453,12 @@ Return ONLY JSON: {"type":"${type}","diff":${targetAtos.toFixed(1)},"q":"...","c
 async function loadQuestion() {
   const pct = Math.round((state.step / state.totalQ) * 100);
   const type = pickType();
+  const liveAtos = Math.max(0.5, Number((estimateEAP().atos + state.offset).toFixed(1)));
 
   document.getElementById("app").innerHTML = `
     <div class="row">
       <span class="badge">문항 ${state.step + 1} / ${state.totalQ}</span>
-      <span class="muted">${state.mode === "exam" ? "실전(묵독)" : "연습(TTS)"} · 현재 ATOS ${(state.theta + state.offset).toFixed(1)}</span>
+      <span class="muted">${state.mode === "exam" ? "실전(묵독)" : "연습(TTS)"} · 실시간 ATOS ${liveAtos.toFixed(1)}</span>
     </div>
     <div class="bar"><div style="width:${pct}%"></div></div>
     <div class="loading">문제 불러오는 중...</div>
@@ -381,13 +469,12 @@ async function loadQuestion() {
     q = await fetchAIQuestion(state.theta, type);
     if (q?.model) src = `AI (${q.model})`;
   } catch (e) {
-    console.warn("AI 문항 생성 실패, 내장 은행 사용:", e);
-    src = "은행 폴백";
-    q = pickFallback(state.theta, type);
+    src = "1,000문항 은행";
+    q = pickFrom1000Bank(state.theta, type);
   }
   if (!q) {
-    src = "은행 폴백";
-    q = pickFallback(state.theta, type);
+    src = "1,000문항 은행";
+    q = pickFrom1000Bank(state.theta, type);
   }
 
   state.current = { ...q, src };
@@ -395,7 +482,7 @@ async function loadQuestion() {
   state.startTs = performance.now();
 
   const isPractice = state.mode === "practice";
-  const isFallback = src.includes("폴백");
+  const isFallback = src.includes("은행");
   document.getElementById("app").innerHTML = `
     <div class="row">
       <div class="row">
@@ -409,7 +496,7 @@ async function loadQuestion() {
       </div>
     </div>
     <div class="bar"><div style="width:${pct}%"></div></div>
-    ${isFallback && state.lastApiError ? `<div class="muted" style="margin-bottom:8px;color:var(--warn)">API 일시 오류(${state.lastApiError})로 중복 제외 내장 은행 출제 중</div>` : ""}
+    ${isFallback && state.lastApiError ? `<div class="muted" style="margin-bottom:8px;color:var(--warn)">API 지연(${state.lastApiError}) → 중복 제외 1,000문항 은행 출제</div>` : ""}
     <div class="stem">${q.q}</div>
     <div class="choices">
       ${q.choices.map((c,i) => `<button class="choice" onclick="submitAns(${i})">${c}</button>`).join("")}
