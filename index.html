@@ -483,7 +483,8 @@
       if (!cfg.enabled) return { question: null, reason: "실시간 OFF" };
       if (!cfg.apiKey) return { question: null, reason: "API 키 없음" };
 
-      const model = (cfg.model || "gemini-2.5-flash").trim();
+      const cleanModel = (cfg.model || "gemini-2.5-flash").trim().replace(/^models\//i, "");
+      const cleanKey = cfg.apiKey.trim();
       const recentList = [...usedPrompts].slice(-6).join(" | ");
       const qType = step % 3 === 0 ? "comprehension" : "vocab";
 
@@ -494,7 +495,12 @@
         `Return ONLY valid JSON matching this schema: {"type":"${qType}","atos":${targetAtos},"passage":"...","prompt":"...","choices":["A","B","C","D"],"answer":0,"explanation":"한국어 한 줄 해설"}`
       ].join("\n");
 
-      const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const url =
+        "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
+        encodeURIComponent(cleanModel) +
+        ":generateContent?key=" +
+        encodeURIComponent(cleanKey);
+
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -787,7 +793,7 @@
     $("apiModal").addEventListener("click", (e) => { if (e.target === $("apiModal")) closeApiModal(); });
     $("btnSaveApi").addEventListener("click", () => {
       const apiKey = $("apiKeyInput").value.trim();
-      const model = ($("apiModelInput").value || "gemini-2.5-flash").trim();
+      const model = ($("apiModelInput").value || "gemini-2.5-flash").trim().replace(/^models\//i, "");
       const enabled = $("apiEnabledInput").checked && Boolean(apiKey);
       saveApiCfg({ apiKey, model, enabled });
       closeApiModal();
