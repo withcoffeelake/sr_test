@@ -3,583 +3,288 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Star Reading 실전형 모의 진단 (1,000문항 은행 · 고속 폴백)</title>
+  <title>Star Reading (SR) Practice Test</title>
   <style>
     :root {
-      --bg: #f6f8fb; --card: #ffffff; --text: #18202c; --muted: #5c687a;
-      --accent: #2563eb; --accent-soft: #eff6ff; --ok: #15803d; --ok-bg: #dcfce7;
-      --bad: #b91c1c; --bad-bg: #fee2e2; --warn: #b45309; --warn-bg: #fffbeb; --border: #e2e8f0;
+      --bg: #0f172a;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --bad: #ef4444;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    .wrap { max-width: 800px; margin: 24px auto; padding: 0 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: 0 6px 22px rgba(15,23,42,.05); }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; }
-    .badge.silent { background: #f1f5f9; color: #334155; }
-    .badge.warn { background: var(--warn-bg); color: var(--warn); }
-    .status-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #fafbfd; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-    .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
-    .status-pill.ok { background: var(--ok-bg); color: var(--ok); }
-    .status-pill.bad { background: var(--bad-bg); color: var(--bad); }
-    .status-pill.warn { background: var(--warn-bg); color: var(--warn); }
-    .status-pill.idle { background: #f1f5f9; color: #475569; }
-    .bar { height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 14px 0 18px; }
-    .bar > div { height: 100%; background: var(--accent); width: 0%; transition: width .25s; }
-    .stem { font-size: 22px; line-height: 1.65; margin: 12px 0 20px; white-space: pre-line; font-weight: 500; }
-    .choices { display: grid; gap: 11px; }
-    button.choice { text-align: left; padding: 15px 18px; border: 1px solid var(--border); border-radius: 12px; background: #fff; font-size: 18px; cursor: pointer; }
-    button.choice:hover { border-color: var(--accent); background: var(--accent-soft); }
-    button.primary { background: var(--accent); color: #fff; border: none; border-radius: 11px; padding: 12px 18px; font-size: 15px; font-weight: 700; cursor: pointer; }
-    button.secondary { background: #fff; color: var(--text); border: 1px solid var(--border); border-radius: 11px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
-    input, select { padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border); font-size: 14px; }
-    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
-    .metric { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: #fafbfd; }
-    .metric .k { font-size: 12px; color: var(--muted); }
-    .metric .v { font-size: 24px; font-weight: 800; margin-top: 4px; }
-    .review-item { border-top: 1px solid var(--border); padding: 12px 0; font-size: 14px; line-height: 1.55; }
-    .muted { color: var(--muted); font-size: 13px; }
-    .loading { padding: 40px 0; text-align: center; color: var(--muted); font-size: 16px; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 940px; margin: 0 auto; padding: 24px 18px; }
+    header, .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+    h1 { margin: 0; font-size: 1.25rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+    select, input, button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 12px; font-size: 0.92rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: #0284c7; border-color: #0284c7; }
+    .card { margin-top: 16px; }
+    .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.88rem; margin-bottom: 10px; }
+    .passage {
+      background: var(--card); border-left: 3px solid var(--accent);
+      padding: 14px 16px; border-radius: 8px; margin-bottom: 14px;
+    }
+    .choices { display: grid; gap: 10px; }
+    .choice {
+      text-align: left; width: 100%; background: var(--card);
+      border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+    }
+    .choice.correct { border-color: var(--ok); background: #14532d; }
+    .choice.wrong { border-color: var(--bad); background: #450a0a; }
+    .footer-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 10px; }
+    .review-item { border-top: 1px solid var(--border); padding: 12px 0; }
+    .ok { color: var(--ok); }
+    .bad { color: var(--bad); }
   </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card" id="app"></div>
-</div>
-<script>
-// 503/429가 잦은 gemini-flash-latest는 제외하고 경량 모델만 사용
-const MODEL_CANDIDATES = [
-  "gemini-flash-lite-latest",
-  "gemini-3.5-flash-lite"
-];
-
-// 난이도 구간별 어휘/지문 템플릿 풀 (1,000문항 조합용)
-const BAND_ITEMS = [
-  // ATOS 0.5 ~ 2.0 (초1~2 기초)
-  { diff:0.8, type:"vocab", word:"bark", meaning:"짖다", subj:"A dog", frame:"can _____.", distractor:["fly","swim","read"], passage:"A dog can bark loudly.", q:"What can the dog do?", ansText:"Bark loudly", wrong:["Fly in the sky","Swim in soup","Read a book"], explain:"개는 크게 짖습니다(bark)." },
-  { diff:1.0, type:"vocab", word:"sky", meaning:"하늘", subj:"The sun", frame:"is bright in the _____.", distractor:["bed","shoe","cup"], passage:"The sun is bright in the blue sky.", q:"Where is the sun?", ansText:"In the blue sky", wrong:["Under a bed","Inside a shoe","In a cup"], explain:"해는 하늘(sky)에 있습니다." },
-  { diff:1.2, type:"vocab", word:"door", meaning:"문", subj:"Please open", frame:"the _____ and come in.", distractor:["soup","cloud","sock"], passage:"Ben opens the front door and waves.", q:"What does Ben open?", ansText:"The front door", wrong:["A bowl of soup","A white cloud","A wet sock"], explain:"안으로 들어오려면 문(door)을 엽니다." },
-  { diff:1.4, type:"vocab", word:"happy", meaning:"행복한", subj:"Tom", frame:"is _____ with his new bike.", distractor:["angry","tired","hungry"], passage:"Tom smiles because he has a new bike.", q:"How does Tom feel?", ansText:"Happy", wrong:["Angry","Sleepy","Hungry"], explain:"새 자전거를 얻어 기쁜 상태는 happy입니다." },
-  { diff:1.6, type:"vocab", word:"milk", meaning:"우유", subj:"Lily", frame:"drinks warm _____ before bed.", distractor:["sand","rock","glue"], passage:"Lily drinks a cup of milk at night.", q:"When does Lily drink milk?", ansText:"At night", wrong:["At breakfast","In the yard","On a bus"], explain:"밤에 우유(milk)를 마십니다." },
-  { diff:1.8, type:"vocab", word:"mat", meaning:"깔개", subj:"The cat", frame:"sat on the soft _____.", distractor:["train","cloud","lamp"], passage:"A gray cat sleeps on a soft mat.", q:"Where does the cat sleep?", ansText:"On a soft mat", wrong:["On a train","In a cloud","Inside a lamp"], explain:"부드러운 깔개(mat) 위에 있습니다." },
-  // ATOS 2.1 ~ 4.0 (초2~4 초중급)
-  { diff:2.2, type:"vocab", word:"pencil", meaning:"연필", subj:"We use", frame:"a _____ to write on paper.", distractor:["plate","pillow","spoon"], passage:"Mia sharpens her yellow pencil before class.", q:"Why does Mia sharpen her pencil?", ansText:"Before class", wrong:["After dinner","In the pool","On a boat"], explain:"수업 전에 연필(pencil)을 깎습니다." },
-  { diff:2.5, type:"vocab", word:"nest", meaning:"둥지", subj:"Birds build", frame:"a _____ high in the tree.", distractor:["sink","rug","oven"], passage:"Two robins carry twigs to build a nest.", q:"What are the robins making?", ansText:"A nest", wrong:["A kitchen sink","A bath rug","A toy car"], explain:"나뭇가지를 모아 둥지(nest)를 만듭니다." },
-  { diff:2.8, type:"vocab", word:"wash", meaning:"씻다", subj:"Please", frame:"_____ your hands before dinner.", distractor:["hide","throw","fold"], passage:"Sam washes his hands with soap and water.", q:"What does Sam use to wash?", ansText:"Soap and water", wrong:["Sand and glue","Paper and tape","Snow and rocks"], explain:"비누와 물로 손을 씻습니다(wash)." },
-  { diff:3.2, type:"vocab", word:"melt", meaning:"녹다", subj:"Ice cream", frame:"will _____ in the hot sun.", distractor:["freeze","bounce","whisper"], passage:"The snowman began to melt when spring arrived.", q:"Why did the snowman melt?", ansText:"Spring arrived", wrong:["It snowed hard","The bell rang","A bird sang"], explain:"봄이 되어 눈사람이 녹았습니다(melt)." },
-  { diff:3.6, type:"vocab", word:"tired", meaning:"피곤한", subj:"After the race", frame:", Leo felt very _____.", distractor:["loud","empty","tall"], passage:"Leo ran three laps and sat on the bench to rest.", q:"Why did Leo sit down?", ansText:"To rest after running", wrong:["To paint a wall","To buy shoes","To feed a fish"], explain:"달린 뒤 쉬기 위해 앉았습니다." },
-  { diff:3.9, type:"vocab", word:"quiet", meaning:"조용한", subj:"The library", frame:"is a _____ place to read.", distractor:["noisy","slippery","crowded"], passage:"Students whisper in the library so others can study.", q:"Why do students whisper?", ansText:"So others can study", wrong:["To wake the coach","To open the gate","To dry their coats"], explain:"다른 학생의 공부를 방해하지 않으려고 조용히 합니다." },
-  // ATOS 4.1 ~ 6.5 (초5~중등)
-  { diff:4.4, type:"vocab", word:"clear", meaning:"명확한", subj:"Her answer", frame:"was _____, so everyone agreed.", distractor:["vague","heavy","rare"], passage:"The teacher gave clear steps for the science project.", q:"What helped students follow the project?", ansText:"Clear steps", wrong:["Secret codes","Broken tools","Long riddles"], explain:"분명한(clear) 안내 덕분에 이해하기 쉬웠습니다." },
-  { diff:4.9, type:"vocab", word:"conserve", meaning:"아끼다", subj:"We should", frame:"_____ water during a drought.", distractor:["spill","ignore","borrow"], passage:"The town asked residents to conserve electricity this summer.", q:"What did the town request?", ansText:"Saving electricity", wrong:["Washing cars daily","Leaving lights on","Buying more heaters"], explain:"전기를 아껴 쓰도록(conserve) 요청했습니다." },
-  { diff:5.5, type:"vocab", word:"tricky", meaning:"까다로운", subj:"The riddle", frame:"was _____, taking ten minutes.", distractor:["tiny","plain","neat"], passage:"Although the math puzzle was tricky, Hana solved it.", q:"How did Hana handle the puzzle?", ansText:"She solved it", wrong:["She tore it up","She slept through it","She sold it"], explain:"까다로운(tricky) 문제였지만 해결했습니다." },
-  { diff:6.2, type:"vocab", word:"verify", meaning:"검증하다", subj:"Scientists", frame:"_____ data before publishing.", distractor:["erase","delay","scatter"], passage:"The editor asked the team to verify every quotation.", q:"What did the editor want checked?", ansText:"Every quotation", wrong:["The cover color","The parking map","The ad budget"], explain:"인용문을 사실 확인(verify)하라고 했습니다." },
-  // ATOS 6.6 ~ 11.0 (고등/성인/상위권)
-  { diff:7.2, type:"vocab", word:"substantive", meaning:"실질적인", subj:"The report", frame:"offered _____ evidence, not slogans.", distractor:["trivial","awkward","brittle"], passage:"Her testimony introduced substantive revisions to the draft.", q:"What effect did her testimony have?", ansText:"Substantive revisions", wrong:["No changes at all","Shorter lunches","Delayed voting"], explain:"실질적인(substantive) 수정이 이루어졌습니다." },
-  { diff:8.3, type:"vocab", word:"ambiguous", meaning:"모호한", subj:"The clause", frame:"remained _____, inviting disputes.", distractor:["explicit","sturdy","frugal"], passage:"Because the contract was ambiguous, both sides sought counsel.", q:"Why did both sides consult lawyers?", ansText:"Unclear contract wording", wrong:["Expired signatures","Missing stamps","Lower prices"], explain:"모호한(ambiguous) 조항 때문에 해석 다툼이 생겼습니다." },
-  { diff:9.4, type:"vocab", word:"mitigate", meaning:"완화하다", subj:"Levees help", frame:"_____ flood damage along the basin.", distractor:["aggravate","fabricate","simulate"], passage:"Early vaccination campaigns mitigated severe winter outbreaks.", q:"What did early campaigns achieve?", ansText:"Reduced outbreak severity", wrong:["Higher travel costs","Longer winters","Fewer clinics"], explain:"피해 규모를 완화했습니다(mitigate)." },
-  { diff:10.5, type:"vocab", word:"ephemeral", meaning:"덧없는", subj:"Fame can be", frame:"_____, fading faster than expected.", distractor:["perennial","austere","candid"], passage:"The exhibit highlighted ephemeral street art erased by rain.", q:"Why was the street art ephemeral?", ansText:"Rain washed it away", wrong:["Stone carvers built it","Museums locked it","It glowed at night"], explain:"비로 사라지는 일시적·덧없는(ephemeral) 예술이었습니다." }
-];
-
-const CONTEXT_ACTORS = ["Maya","Noah","Chloe","Liam","Sora","Joon","Elena","Owen"];
-const CONTEXT_PLACES = ["at school","in the park","at home","on the bus","in the library","by the river"];
-
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function() {
-    a |= 0; a = a + 0x6D2B79F5 | 0;
-    let t = Math.imul(a ^ a >>> 15, 1 | a);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-
-// 결정론적 1,000문항 은행 생성 (전 ATOS 구간 커버)
-const BANK_1000 = (() => {
-  const list = [];
-  for (let i = 0; i < 1000; i++) {
-    const rng = mulberry32(20261222 + i * 7919);
-    const base = BAND_ITEMS[i % BAND_ITEMS.length];
-    const jitter = (rng() - 0.5) * 0.45;
-    const diff = Number(Math.max(0.5, Math.min(11.0, base.diff + jitter)).toFixed(1));
-    const actor = CONTEXT_ACTORS[Math.floor(rng() * CONTEXT_ACTORS.length)];
-    const place = CONTEXT_PLACES[Math.floor(rng() * CONTEXT_PLACES.length)];
-    const isComp = (i % 3 === 2);
-
-    let qText, rawChoices, explain;
-    if (!isComp) {
-      qText = i % 2 === 0
-        ? `${base.subj} ${base.frame} (${actor}, ${place})`
-        : `${actor} says ${place}: "${base.subj} ${base.frame}"`;
-      rawChoices = [base.word, ...base.distractor];
-      explain = `${base.explain} (${base.word} = ${base.meaning})`;
-    } else {
-      qText = `${base.passage} (${actor} read this ${place}.)\n${base.q}`;
-      rawChoices = [base.ansText, ...base.wrong];
-      explain = base.explain;
-    }
-
-    const tagged = rawChoices.map((c, idx) => ({ c, ok: idx === 0 }));
-    for (let k = tagged.length - 1; k > 0; k--) {
-      const j = Math.floor(rng() * (k + 1));
-      [tagged[k], tagged[j]] = [tagged[j], tagged[k]];
-    }
-    const ans = tagged.findIndex(x => x.ok);
-
-    list.push({
-      id: `q${i + 1}`,
-      type: isComp ? "comp" : "vocab",
-      diff,
-      q: qText,
-      choices: tagged.map(x => x.c),
-      ans,
-      explain
-    });
-  }
-  return list;
-})();
-
-const STORAGE_KEY = "sr_k12_save_v5";
-const SEEN_KEY = "sr_seen_ids_v1";
-
-function loadSeenIds() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]");
-    return Array.isArray(arr) ? arr : [];
-  } catch (_) { return []; }
-}
-function saveSeenIds(arr) {
-  localStorage.setItem(SEEN_KEY, JSON.stringify(arr.slice(-950)));
-}
-
-let state = {
-  apiKey: localStorage.getItem("sr_gemini_key") || "",
-  mode: "exam",
-  gradeBand: "k12",
-  theta: 1.6,
-  offset: 0.0,
-  totalQ: 34,
-  step: 0,
-  streakWrong: 0,
-  logs: [],
-  usedBankIds: [],
-  seenIds: loadSeenIds(),
-  recent: [],
-  current: null,
-  startTs: 0,
-  lastApiError: "",
-  aiStatus: { state: "idle", label: "확인 전", detail: "API 키를 입력하고 연결 확인을 눌러주세요." }
-};
-
-function buildGenerateUrl(model, key) {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-}
-
-function speak(text) {
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text.replace(/_____/g, "blank"));
-  u.lang = "en-US";
-  u.rate = state.gradeBand === "k12" ? 0.88 : 1.0;
-  window.speechSynthesis.speak(u);
-}
-
-function estimateEAP() {
-  const grid = [];
-  for (let t = 0.5; t <= 10.0; t += 0.25) grid.push(Number(t.toFixed(2)));
-  const priorMean = state.gradeBand === "k12" ? 1.8 : state.gradeBand === "e35" ? 3.8 : 6.2;
-  const priorSd = 1.6;
-  const a = 1.25;
-
-  let norm = 0, mean = 0, varSum = 0;
-  const post = grid.map(t => {
-    const prior = Math.exp(-0.5 * Math.pow((t - priorMean) / priorSd, 2));
-    let lik = 1;
-    for (const l of state.logs) {
-      const guessFloor = l.rt < 1200 && !l.correct ? 0.25 : 0.0;
-      const p = guessFloor + (1 - guessFloor) / (1 + Math.exp(-a * (t - l.q.diff)));
-      lik *= l.correct ? Math.max(p, 1e-4) : Math.max(1 - p, 1e-4);
-    }
-    const w = prior * lik;
-    norm += w;
-    return { t, w };
-  });
-
-  if (norm === 0) return { atos: state.theta, sem: 0.7 };
-  for (const p of post) mean += p.t * (p.w / norm);
-  for (const p of post) varSum += Math.pow(p.t - mean, 2) * (p.w / norm);
-  return { atos: Number(mean.toFixed(2)), sem: Number(Math.sqrt(varSum).toFixed(2)) };
-}
-
-function estimateLexile(atos) {
-  const c = Math.round(110 + atos * 115);
-  return `${Math.max(50, c - 85)}L–${c + 85}L`;
-}
-
-function saveProgress() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({
-    mode: state.mode, gradeBand: state.gradeBand, theta: state.theta,
-    offset: state.offset, totalQ: state.totalQ, step: state.step,
-    streakWrong: state.streakWrong, logs: state.logs, usedBankIds: state.usedBankIds
-  }));
-  saveSeenIds(state.seenIds);
-}
-
-function renderStatusBox() {
-  const s = state.aiStatus;
-  return `
-    <div class="status-box">
-      <div class="row" style="gap:8px;justify-content:flex-start">
-        <span class="status-pill ${s.state}">AI 문제 생성: ${s.label}</span>
-        <span class="muted">${s.detail}</span>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Star Reading (SR) Practice Test</h1>
+        <div class="sub">문맥 어휘 + 독해 연습 · 기본 데이터: <code>questions_1000.json</code></div>
       </div>
-      <button type="button" class="secondary" onclick="checkAIConnection()">연결 확인</button>
+      <div id="statusText" class="sub">questions_1000.json 확인 중...</div>
+    </header>
+
+    <div class="card">
+      <div class="toolbar" style="margin-top:0;">
+        <label class="sub">난이도</label>
+        <select id="levelFilter">
+          <option value="all">전체</option>
+          <option value="g2">Grade 2 (ATOS ~1.5–2.8)</option>
+          <option value="g4">Grade 4–5 (ATOS ~3.5–5.5)</option>
+        </select>
+
+        <label class="sub">문항 수</label>
+        <select id="countSelect">
+          <option value="5" selected>5문항 (미니 세트)</option>
+          <option value="10">10문항</option>
+          <option value="25">25문항</option>
+          <option value="34">34문항</option>
+        </select>
+
+        <input type="text" id="jsonPath" value="questions_1000.json" style="width:185px;" />
+        <button type="button" id="btnLoadJson">다시 불러오기</button>
+        <button type="button" class="primary" id="btnStart">테스트 시작</button>
+      </div>
     </div>
-  `;
-}
 
-async function checkAIConnection(keyOverride = null) {
-  const key = (keyOverride !== null ? keyOverride : (document.getElementById("apiKeyInput")?.value ?? state.apiKey)).trim();
-  state.apiKey = key;
-  localStorage.setItem("sr_gemini_key", key);
+    <div id="quizBox" class="card" style="display:none;">
+      <div class="meta">
+        <span id="qProgress">문항 1 / 5</span>
+        <span id="qBand">Level</span>
+      </div>
+      <div id="qPassage" class="passage" style="display:none;"></div>
+      <h2 id="qPrompt" style="font-size:1.08rem; margin:0 0 14px;"></h2>
+      <div id="qChoices" class="choices"></div>
+      <div class="footer-nav">
+        <span id="qFeedback" class="sub"></span>
+        <button type="button" id="btnNext">다음 문항</button>
+      </div>
+    </div>
 
-  if (!key) {
-    state.aiStatus = { state: "warn", label: "내장 1,000문항 전용", detail: "API 키 없이도 전 구간 중복 방지 은행으로 진행됩니다." };
-    renderStart();
-    return false;
-  }
+    <div id="resultBox" class="card" style="display:none;">
+      <h2 style="margin-top:0;">결과 요약</h2>
+      <p id="summaryText"></p>
+      <div id="reviewList"></div>
+      <div class="toolbar">
+        <button type="button" class="primary" id="btnRetry">다시 풀기</button>
+      </div>
+    </div>
+  </div>
 
-  state.aiStatus = { state: "idle", label: "확인 중...", detail: "경량 모델 응답을 점검하고 있습니다." };
-  renderStart();
-
-  let lastErr = "";
-  for (const model of MODEL_CANDIDATES) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5000);
-    try {
-      const res = await fetch(buildGenerateUrl(model, key), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: ctrl.signal,
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: "OK" }] }],
-          generationConfig: { maxOutputTokens: 4, temperature: 0 }
-        })
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        state.aiStatus = { state: "ok", label: "생성 가능", detail: `연결 성공 (${model})` };
-        renderStart();
-        return true;
+  <script>
+    const FALLBACK_QUESTIONS = [
+      {
+        id: 1, level: "g2", type: "vocab", atos: 2.0,
+        prompt: "The puppy was very _____ after running around the yard all afternoon.",
+        choices: ["exhausted", "shiny", "whisper", "polite"],
+        answer: 0, explanation: "마당을 뛰어논 뒤의 상태이므로 '지친(exhausted)'이 자연스럽습니다."
       }
-      lastErr = `${model} HTTP ${res.status}`;
-    } catch (e) {
-      clearTimeout(timer);
-      lastErr = e.name === "AbortError" ? `${model} 시간초과` : `${model} 오류`;
+    ];
+
+    let bank = [...FALLBACK_QUESTIONS];
+    let session = [];
+    let idx = 0;
+    let answers = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function normalizeQuestion(q, i) {
+      const choices = Array.isArray(q.choices) ? q.choices : (Array.isArray(q.options) ? q.options : []);
+      let answer = Number.isInteger(q.answer) ? q.answer : Number(q.correctIndex ?? q.answerIndex ?? 0);
+      if (typeof q.answer === "string") {
+        const letterIdx = ["A", "B", "C", "D"].indexOf(q.answer.trim().toUpperCase());
+        if (letterIdx >= 0) answer = letterIdx;
+        else {
+          const textIdx = choices.indexOf(q.answer);
+          if (textIdx >= 0) answer = textIdx;
+        }
+      }
+      const atos = Number(q.atos ?? q.ATOS ?? q.level_atos ?? 2.5);
+      let level = String(q.level ?? q.grade ?? "").toLowerCase();
+      if (!level) level = atos < 3.2 ? "g2" : "g4";
+      else if (level.includes("2")) level = "g2";
+      else if (level.includes("4") || level.includes("5")) level = "g4";
+
+      return {
+        id: q.id ?? i + 1,
+        level,
+        type: q.type ?? "vocab",
+        atos: Number.isFinite(atos) ? atos : 2.5,
+        passage: q.passage ?? q.context ?? "",
+        prompt: q.prompt ?? q.question ?? q.text ?? "",
+        choices,
+        answer: Math.max(0, Math.min(answer, Math.max(0, choices.length - 1))),
+        explanation: q.explanation ?? q.rationale ?? ""
+      };
     }
-  }
 
-  state.aiStatus = {
-    state: "warn",
-    label: "은행 즉시 전환",
-    detail: `${lastErr} — 1,000문항 내장 은행으로 빠르게 출제됩니다.`
-  };
-  renderStart();
-  return false;
-}
-
-function renderStart() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  const seenCount = state.seenIds.length;
-  document.getElementById("app").innerHTML = `
-    <div class="row">
-      <span class="badge">SR 실전형 v5.1 · 1,000문항 은행</span>
-      <span class="muted">누적 풀이 기록: ${seenCount} / 1000</span>
-    </div>
-    <h2 style="margin:12px 0 6px">영어 Star Reading 모의 진단</h2>
-    <p class="muted" style="line-height:1.6">
-      전 난이도(ATOS 0.5~11.0) 1,000문항 은행과 영구 중복 방지를 탑재했습니다. AI가 503/429이거나 스키마가 달라도 유연 매핑 후 즉시 폴백합니다.
-    </p>
-    <div style="display:grid;gap:12px;margin-top:14px">
-      ${renderStatusBox()}
-      <label class="muted">Gemini API Key (브라우저 로컬 저장 · 비워도 가능)<br/>
-        <input id="apiKeyInput" type="password" style="width:100%;margin-top:4px" value="${state.apiKey}" placeholder="API 키 입력 (비워두면 1,000문항 은행만 사용)" />
-      </label>
-      <div class="row" style="justify-content:flex-start">
-        <select id="modeSelect">
-          <option value="exam" selected>실전 측정 모드 (묵독 · TTS 끔)</option>
-          <option value="practice">연습 모드 (TTS 듣기 허용)</option>
-        </select>
-        <select id="gradeBand">
-          <option value="k12" selected>초1·2 저학년 (시작 1.6)</option>
-          <option value="e35">초3·5 중학년 (시작 3.6)</option>
-          <option value="sec">중고등/성인 (시작 6.0)</option>
-        </select>
-        <select id="totalQ">
-          <option value="34" selected>34문항 (SR 표준)</option>
-          <option value="20">20문항 (단축)</option>
-        </select>
-        <label class="muted">오프셋
-          <input id="offsetInput" type="number" step="0.1" value="${state.offset}" style="width:72px;margin-left:4px" />
-        </label>
-      </div>
-      <div class="row" style="justify-content:flex-start;margin-top:4px">
-        <button class="primary" onclick="startNew()">새 진단 시작</button>
-        ${saved ? `<button class="secondary" onclick="resumeSaved()">이어하기</button>` : ""}
-        <button class="secondary" onclick="resetSeenHistory()">중복 기록 초기화</button>
-      </div>
-    </div>
-  `;
-}
-
-function resetSeenHistory() {
-  state.seenIds = [];
-  localStorage.removeItem(SEEN_KEY);
-  renderStart();
-}
-
-function startNew() {
-  state.apiKey = document.getElementById("apiKeyInput").value.trim();
-  localStorage.setItem("sr_gemini_key", state.apiKey);
-  state.mode = document.getElementById("modeSelect").value;
-  state.gradeBand = document.getElementById("gradeBand").value;
-  state.totalQ = parseInt(document.getElementById("totalQ").value, 10);
-  state.offset = parseFloat(document.getElementById("offsetInput").value) || 0;
-  state.theta = state.gradeBand === "k12" ? 1.6 : state.gradeBand === "e35" ? 3.6 : 6.0;
-  state.step = 0; state.streakWrong = 0; state.logs = []; state.usedBankIds = []; state.recent = [];
-  state.lastApiError = "";
-  saveProgress();
-  loadQuestion();
-}
-
-function resumeSaved() {
-  const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
-  Object.assign(state, raw);
-  state.apiKey = localStorage.getItem("sr_gemini_key") || state.apiKey;
-  state.seenIds = loadSeenIds();
-  state.lastApiError = "";
-  loadQuestion();
-}
-
-function pickType() {
-  const vocabRatio = state.gradeBand === "k12" ? 0.75 : state.gradeBand === "e35" ? 0.65 : 0.6;
-  return Math.random() < vocabRatio ? "vocab" : "comp";
-}
-
-function pickFrom1000Bank(targetAtos, type) {
-  const blocked = new Set([...state.usedBankIds, ...state.seenIds]);
-  let pool = BANK_1000.filter(x => !blocked.has(x.id));
-  if (pool.length < 20) {
-    state.seenIds = [];
-    localStorage.removeItem(SEEN_KEY);
-    pool = BANK_1000.filter(x => !state.usedBankIds.includes(x.id));
-    if (!pool.length) {
-      state.usedBankIds = [];
-      pool = [...BANK_1000];
+    async function loadJson() {
+      const file = ($("jsonPath").value || "questions_1000.json").trim().replace(/^\/+/, "");
+      if (location.protocol === "file:") {
+        $("statusText").textContent = "로컬 file://에서는 fetch가 차단됩니다. GitHub Pages에서 여세요.";
+        return;
+      }
+      try {
+        $("statusText").textContent = `${file} 불러오는 중...`;
+        const res = await fetch(`./${file}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rawList = Array.isArray(data) ? data : (data.questions ?? data.items ?? []);
+        const list = rawList.map(normalizeQuestion).filter((q) => q.prompt && q.choices.length >= 2);
+        if (!list.length) throw new Error("유효한 문항 없음");
+        bank = list;
+        $("statusText").textContent = `${file} (${bank.length}문항) 로드 완료`;
+      } catch (e) {
+        $("statusText").textContent = `${file} 로드 실패 (${e.message}) · 폴백 문항 사용`;
+      }
     }
-  }
 
-  const candidates = pool
-    .map(item => {
-      const typePen = item.type === type ? 0 : 0.5;
-      const score = Math.abs(item.diff - targetAtos) + typePen + Math.random() * 0.35;
-      return { item, score };
-    })
-    .sort((a, b) => a.score - b.score);
-
-  const chosen = candidates[Math.floor(Math.random() * Math.min(5, candidates.length))].item;
-  state.usedBankIds.push(chosen.id);
-  state.seenIds.push(chosen.id);
-  saveSeenIds(state.seenIds);
-  return { ...chosen };
-}
-
-function extractJsonText(apiJson) {
-  const parts = apiJson?.candidates?.[0]?.content?.parts || [];
-  const raw = parts.map(p => p.text || "").join("").trim();
-  const cleaned = raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/, "").trim();
-  const parsed = JSON.parse(cleaned);
-  return Array.isArray(parsed) ? parsed[0] : parsed;
-}
-
-async function callModelOnce(model, prompt, signal) {
-  const res = await fetch(buildGenerateUrl(model, state.apiKey), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    signal,
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.65 }
-    })
-  });
-  if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
-  const j = await res.json();
-  const raw = extractJsonText(j);
-
-  const ansRaw = typeof raw?.ans === "number" ? raw.ans : (typeof raw?.answer === "number" ? raw.answer : 0);
-  const parsed = {
-    type: raw?.type || "vocab",
-    diff: Number(raw?.diff) || 2.0,
-    q: raw?.q || raw?.question || raw?.stem || "",
-    choices: Array.isArray(raw?.choices) ? raw.choices : (Array.isArray(raw?.options) ? raw.options : []),
-    ans: ansRaw,
-    explain: raw?.explain || raw?.explanation || ""
-  };
-
-  if (!parsed.q || !Array.isArray(parsed.choices) || parsed.choices.length < 2) {
-    console.warn("실제 AI 응답 원본(Bad schema):", raw);
-    throw new Error("Bad schema");
-  }
-  return parsed;
-}
-
-async function fetchAIQuestion(targetAtos, type) {
-  if (!state.apiKey) return null;
-  const k12Rule = state.gradeBand === "k12"
-    ? "For Grade 1-2 learners: keep sentences very short, choices 1-3 words, avoid idioms/sarcasm/complex clauses."
-    : "Match authentic K-12 reading assessment style.";
-  const prompt = `Create ONE Star Reading style multiple-choice question.
-Target ATOS: ${targetAtos.toFixed(1)} (0.5 to 11.0). Type: ${type === "vocab" ? "vocabulary in context" : "short passage comprehension"}.
-${k12Rule}
-Avoid repeating: ${state.recent.slice(-8).join(" | ") || "none"}.
-Return ONLY JSON: {"type":"${type}","diff":${targetAtos.toFixed(1)},"q":"...","choices":["A","B","C","D"],"ans":0,"explain":"한국어 짧은 해설"}`;
-
-  let lastErr = "";
-  for (const model of MODEL_CANDIDATES) {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5500);
-    try {
-      const q = await callModelOnce(model, prompt, ctrl.signal);
-      clearTimeout(timer);
-      state.lastApiError = "";
-      return { ...q, model };
-    } catch (e) {
-      clearTimeout(timer);
-      lastErr = e.name === "AbortError" ? `${model}: timeout` : e.message;
+    function startTest() {
+      const lvl = $("levelFilter").value;
+      const cnt = Number($("countSelect").value) || 5;
+      const pool = lvl === "all" ? bank : bank.filter((q) => q.level === lvl);
+      const source = pool.length ? pool : bank;
+      session = [...source].sort(() => Math.random() - 0.5).slice(0, Math.min(cnt, source.length));
+      idx = 0;
+      answers = [];
+      $("resultBox").style.display = "none";
+      $("quizBox").style.display = "block";
+      renderQuestion();
     }
-  }
-  state.lastApiError = lastErr;
-  throw new Error(lastErr);
-}
 
-async function loadQuestion() {
-  const pct = Math.round((state.step / state.totalQ) * 100);
-  const type = pickType();
-  const liveAtos = Math.max(0.5, Number((estimateEAP().atos + state.offset).toFixed(1)));
+    function renderQuestion() {
+      const q = session[idx];
+      $("qProgress").textContent = `문항 ${idx + 1} / ${session.length}`;
+      $("qBand").textContent = `${q.level.toUpperCase()} · ATOS ~${q.atos}`;
+      if (q.passage) {
+        $("qPassage").style.display = "block";
+        $("qPassage").textContent = q.passage;
+      } else {
+        $("qPassage").style.display = "none";
+      }
+      $("qPrompt").textContent = q.prompt;
+      $("qFeedback").textContent = "";
 
-  document.getElementById("app").innerHTML = `
-    <div class="row">
-      <span class="badge">문항 ${state.step + 1} / ${state.totalQ}</span>
-      <span class="muted">${state.mode === "exam" ? "실전(묵독)" : "연습(TTS)"} · 실시간 ATOS ${liveAtos.toFixed(1)}</span>
-    </div>
-    <div class="bar"><div style="width:${pct}%"></div></div>
-    <div class="loading">문제 불러오는 중...</div>
-  `;
+      const box = $("qChoices");
+      box.innerHTML = "";
+      q.choices.forEach((choice, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice";
+        btn.textContent = `${String.fromCharCode(65 + i)}. ${choice}`;
+        btn.addEventListener("click", () => selectChoice(i));
+        box.appendChild(btn);
+      });
+      $("btnNext").textContent = idx === session.length - 1 ? "결과 보기" : "다음 문항";
+    }
 
-  let q = null, src = "AI";
-  try {
-    q = await fetchAIQuestion(state.theta, type);
-    if (q?.model) src = `AI (${q.model})`;
-  } catch (e) {
-    src = "1,000문항 은행";
-    q = pickFrom1000Bank(state.theta, type);
-  }
-  if (!q) {
-    src = "1,000문항 은행";
-    q = pickFrom1000Bank(state.theta, type);
-  }
+    function selectChoice(i) {
+      const q = session[idx];
+      const buttons = [...$("qChoices").querySelectorAll(".choice")];
+      buttons.forEach((b, bi) => {
+        b.classList.remove("correct", "wrong");
+        if (bi === q.answer) b.classList.add("correct");
+        else if (bi === i) b.classList.add("wrong");
+      });
+      answers[idx] = i;
+      const ok = i === q.answer;
+      $("qFeedback").innerHTML = ok
+        ? `<span class="ok">정답!</span> ${q.explanation}`
+        : `<span class="bad">오답.</span> ${q.explanation}`;
+    }
 
-  state.current = { ...q, src };
-  state.recent.push(q.q.slice(0, 36));
-  state.startTs = performance.now();
+    function nextQuestion() {
+      if (answers[idx] === undefined) {
+        $("qFeedback").textContent = "먼저 보기를 선택해 주세요.";
+        return;
+      }
+      if (idx < session.length - 1) {
+        idx += 1;
+        renderQuestion();
+      } else {
+        showResult();
+      }
+    }
 
-  const isPractice = state.mode === "practice";
-  const isFallback = src.includes("은행");
-  document.getElementById("app").innerHTML = `
-    <div class="row">
-      <div class="row">
-        <span class="badge">문항 ${state.step + 1} / ${state.totalQ}</span>
-        <span class="badge ${isPractice ? "" : "silent"}">${isPractice ? "연습 모드" : "실전 묵독"}</span>
-        <span class="badge ${isFallback ? "warn" : ""}">${src}</span>
-      </div>
-      <div class="row">
-        ${isPractice ? `<button class="secondary" onclick="speak(state.current.q)">🔊 소리 듣기</button>` : ""}
-        <button class="secondary" onclick="saveAndExit()">저장 후 나가기</button>
-      </div>
-    </div>
-    <div class="bar"><div style="width:${pct}%"></div></div>
-    ${isFallback && state.lastApiError ? `<div class="muted" style="margin-bottom:8px;color:var(--warn)">API 지연(${state.lastApiError}) → 중복 제외 1,000문항 은행 출제</div>` : ""}
-    <div class="stem">${q.q}</div>
-    <div class="choices">
-      ${q.choices.map((c,i) => `<button class="choice" onclick="submitAns(${i})">${c}</button>`).join("")}
-    </div>
-  `;
-  if (isPractice && state.gradeBand === "k12") speak(q.q);
-}
+    function showResult() {
+      $("quizBox").style.display = "none";
+      $("resultBox").style.display = "block";
+      let correct = 0;
+      let atosSum = 0;
+      const list = $("reviewList");
+      list.innerHTML = "";
 
-function saveAndExit() {
-  saveProgress();
-  window.speechSynthesis?.cancel();
-  renderStart();
-}
+      session.forEach((q, i) => {
+        const picked = answers[i];
+        const ok = picked === q.answer;
+        if (ok) { correct += 1; atosSum += q.atos; }
+        const div = document.createElement("div");
+        div.className = "review-item";
+        div.innerHTML = `
+          <div><strong>Q${i + 1}.</strong> ${q.prompt} — <span class="${ok ? "ok" : "bad"}">${ok ? "정답" : "오답"}</span></div>
+          <div class="sub">선택: ${q.choices[picked] ?? "-"} / 정답: ${q.choices[q.answer]}</div>
+          <div class="sub">${q.explanation}</div>
+        `;
+        list.appendChild(div);
+      });
 
-function submitAns(idx) {
-  window.speechSynthesis?.cancel();
-  const q = state.current;
-  const rt = Math.round(performance.now() - state.startTs);
-  const correct = idx === q.ans;
-  state.logs.push({ q, idx, correct, rt });
-  state.streakWrong = correct ? 0 : state.streakWrong + 1;
+      const estAtos = correct ? (atosSum / correct).toFixed(1) : "1.5 이하";
+      $("summaryText").textContent = `점수: ${correct} / ${session.length} · 연습 기준 추정 ATOS: ${estAtos}`;
+    }
 
-  const est = estimateEAP();
-  const damping = !correct && state.streakWrong >= 3 ? 0.5 : 1.0;
-  const minFloor = state.gradeBand === "k12" ? 0.5 : 1.0;
-  state.theta = Math.max(minFloor, Math.min(11.0, state.theta + (est.atos - state.theta) * 0.65 * damping));
+    $("btnLoadJson").addEventListener("click", loadJson);
+    $("btnStart").addEventListener("click", startTest);
+    $("btnNext").addEventListener("click", nextQuestion);
+    $("btnRetry").addEventListener("click", startTest);
 
-  state.step++;
-  saveProgress();
-  if (state.step >= state.totalQ) renderResult();
-  else loadQuestion();
-}
-
-function renderResult() {
-  localStorage.removeItem(STORAGE_KEY);
-  const est = estimateEAP();
-  const atos = Math.max(0.5, Number((est.atos + state.offset).toFixed(1)));
-  const ge = (atos * 0.95).toFixed(1);
-  const okCnt = state.logs.filter(x => x.correct).length;
-  const fastGuess = state.logs.filter(x => !x.correct && x.rt < 1200).length;
-
-  document.getElementById("app").innerHTML = `
-    <span class="badge">${state.mode === "exam" ? "실전 측정 완료 (묵독)" : "연습 완료 (TTS 사용)"}</span>
-    <h2 style="margin:10px 0 4px">실전형 SR 추정 결과</h2>
-    <p class="muted">정답 ${okCnt}/${state.totalQ} · 찍기 의심 ${fastGuess}건 · ${state.mode === "practice" ? "연습 모드는 듣기 보조로 인해 실제 SR보다 높게 나올 수 있습니다." : "1회 단독보다 2~3회 평균을 권장합니다."}</p>
-    <div class="metrics">
-      <div class="metric"><div class="k">추정 ATOS</div><div class="v">${atos.toFixed(1)}</div></div>
-      <div class="metric"><div class="k">신뢰구간 (SEM)</div><div class="v">±${est.sem.toFixed(1)}</div></div>
-      <div class="metric"><div class="k">GE 환산</div><div class="v">${ge}</div></div>
-      <div class="metric"><div class="k">예상 Lexile</div><div class="v" style="font-size:18px">${estimateLexile(atos)}</div></div>
-    </div>
-    <button class="primary" onclick="renderStart()">처음으로</button>
-    <h3 style="margin:22px 0 6px">문항 리뷰 (복습용 듣기 지원)</h3>
-    ${state.logs.map((l,i) => `
-      <div class="review-item">
-        <div class="row">
-          <div>
-            <strong>Q${i+1}.</strong> <span style="color:${l.correct ? "var(--ok)" : "var(--bad)"}">${l.correct ? "정답" : "오답"}</span>
-            <span class="muted">(${(l.rt/1000).toFixed(1)}s · ATOS ${l.q.diff} · ${l.q.src || ""})</span>
-          </div>
-          <button class="secondary" onclick="speak(state.logs[${i}].q.q.replace('_____', state.logs[${i}].q.choices[state.logs[${i}].q.ans]))">🔊 정답 문장 듣기</button>
-        </div>
-        ${l.q.q}<br/>
-        <b>정답:</b> ${l.q.choices[l.q.ans]} · <span class="muted">${l.q.explain || ""}</span>
-      </div>
-    `).join("")}
-  `;
-}
-
-renderStart();
-if (state.apiKey) checkAIConnection(state.apiKey);
-</script>
+    loadJson();
+  </script>
 </body>
 </html>
