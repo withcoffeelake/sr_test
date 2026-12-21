@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Star Reading 실전형 모의 진단 (프리페치 적용)</title>
+  <title>Star Reading 실전형 모의 진단 (연결 점검 포함)</title>
   <style>
     :root {
       --bg: #f6f8fb; --card: #ffffff; --text: #18202c; --muted: #5c687a;
-      --accent: #2563eb; --accent-soft: #eff6ff; --ok: #15803d; --bad: #b91c1c; --border: #e2e8f0;
+      --accent: #2563eb; --accent-soft: #eff6ff; --ok: #15803d; --ok-bg: #dcfce7;
+      --bad: #b91c1c; --bad-bg: #fee2e2; --warn: #b45309; --warn-bg: #fffbeb; --border: #e2e8f0;
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
@@ -16,7 +17,13 @@
     .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
     .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 700; }
     .badge.silent { background: #f1f5f9; color: #334155; }
-    .badge.ready { background: #dcfce7; color: #166534; font-size: 12px; }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .status-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #fafbfd; display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .status-pill.ok { background: var(--ok-bg); color: var(--ok); }
+    .status-pill.bad { background: var(--bad-bg); color: var(--bad); }
+    .status-pill.warn { background: var(--warn-bg); color: var(--warn); }
+    .status-pill.idle { background: #f1f5f9; color: #475569; }
     .bar { height: 9px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 14px 0 18px; }
     .bar > div { height: 100%; background: var(--accent); width: 0%; transition: width .25s; }
     .stem { font-size: 22px; line-height: 1.65; margin: 12px 0 20px; white-space: pre-line; font-weight: 500; }
@@ -40,15 +47,36 @@
   <div class="card" id="app"></div>
 </div>
 <script>
-const MODEL = "gemini-2.5-flash"; // 사용 계정의 cURL에 나온 모델명으로 필요 시 변경
-const FALLBACK = [
-  { type:"vocab", diff:1.1, q:"The cat sat on the soft _____.", choices:["mat","rock","cloud","train"], ans:0, explain:"고양이가 앉는 부드러운 바닥 깔개는 mat입니다." },
-  { type:"vocab", diff:1.6, q:"Tom is _____ because he got a new bike.", choices:["happy","angry","tired","hungry"], ans:0, explain:"새 자전거를 받아 기분이 좋은 상태는 happy입니다." },
-  { type:"comp",  diff:2.1, q:"Mia put on her coat and boots. It was cold outside.\nWhat did Mia wear?", choices:["A coat and boots","A swimsuit","Sunglasses","Shorts"], ans:0, explain:"지문에 coat와 boots를 입었다고 나와 있습니다." },
-  { type:"vocab", diff:2.8, q:"Please _____ your hands before dinner.", choices:["wash","draw","hide","throw"], ans:0, explain:"저녁 식사 전에는 손을 씻어야(wash) 합니다." }
+const MODEL_CANDIDATES = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-flash-lite"];
+
+const BANK = [
+  { id:"b1",  type:"vocab", diff:0.8, q:"A dog can _____.", choices:["bark","fly","swim","read"], ans:0, explain:"개는 짖습니다(bark)." },
+  { id:"b2",  type:"vocab", diff:1.0, q:"The sun is bright in the _____.", choices:["sky","bed","shoe","cup"], ans:0, explain:"해는 하늘(sky)에 있습니다." },
+  { id:"b3",  type:"comp",  diff:1.2, q:"Ben has a red ball. He plays in the yard.\nWhere does Ben play?", choices:["In the yard","In a pool","On a bus","At school"], ans:0, explain:"지문에 yard에서 논다고 되어 있습니다." },
+  { id:"b4",  type:"vocab", diff:1.4, q:"Please open the _____ and come in.", choices:["door","soup","cloud","sock"], ans:0, explain:"안으로 들어오려면 문(door)을 엽니다." },
+  { id:"b5",  type:"vocab", diff:1.6, q:"Tom is _____ because he got a new bike.", choices:["happy","angry","tired","hungry"], ans:0, explain:"새 자전거를 받아 기분이 좋은 상태는 happy입니다." },
+  { id:"b6",  type:"comp",  diff:1.8, q:"Lily drinks milk before bed.\nWhen does Lily drink milk?", choices:["Before bed","At lunch","In the rain","On a train"], ans:0, explain:"자기 전(before bed)에 마신다고 했습니다." },
+  { id:"b7",  type:"vocab", diff:2.0, q:"The cat sat on the soft _____.", choices:["mat","rock","cloud","train"], ans:0, explain:"부드러운 바닥 깔개는 mat입니다." },
+  { id:"b8",  type:"vocab", diff:2.2, q:"We use a _____ to write on paper.", choices:["pencil","plate","pillow","brush"], ans:0, explain:"종이에 글씨를 쓸 때는 연필(pencil)을 씁니다." },
+  { id:"b9",  type:"comp",  diff:2.4, q:"Mia put on her coat and boots. It was cold outside.\nWhat did Mia wear?", choices:["A coat and boots","A swimsuit","Sunglasses","Shorts"], ans:0, explain:"추운 날 입은 것은 coat와 boots입니다." },
+  { id:"b10", type:"vocab", diff:2.6, q:"Birds build a _____ in the tree.", choices:["nest","sink","rug","lamp"], ans:0, explain:"새는 나무 위에 둥지(nest)를 짓습니다." },
+  { id:"b11", type:"vocab", diff:2.8, q:"Please _____ your hands before dinner.", choices:["wash","draw","hide","throw"], ans:0, explain:"식사 전에는 손을 씻어야(wash) 합니다." },
+  { id:"b12", type:"comp",  diff:3.0, q:"Sam missed the bus, so he walked to school.\nHow did Sam get to school?", choices:["By walking","By boat","By plane","By taxi"], ans:0, explain:"버스를 놓쳐 걸어서(walked) 갔습니다." },
+  { id:"b13", type:"vocab", diff:3.2, q:"The ice cream began to _____ in the hot sun.", choices:["melt","freeze","bounce","whisper"], ans:0, explain:"더운 햇빛 아래에서 아이스크림이 녹습니다(melt)." },
+  { id:"b14", type:"vocab", diff:3.5, q:"After running far, Leo felt _____.", choices:["tired","loud","empty","tall"], ans:0, explain:"멀리 달린 뒤에는 피곤합니다(tired)." },
+  { id:"b15", type:"comp",  diff:3.8, q:"Anna planted seeds in spring and watered them every day. By summer, flowers bloomed.\nWhy did flowers bloom?", choices:["Care and water","Strong wind","Closed doors","Snow"], ans:0, explain:"씨앗을 심고 매일 물을 준 결과입니다." },
+  { id:"b16", type:"vocab", diff:4.1, q:"The library is a _____ place for studying.", choices:["quiet","noisy","slippery","crowded"], ans:0, explain:"공부하기 좋은 도서관은 조용합니다(quiet)." },
+  { id:"b17", type:"vocab", diff:4.5, q:"Her answer was _____, so everyone understood.", choices:["clear","vague","heavy","rare"], ans:0, explain:"모두가 이해했으므로 분명한(clear) 답입니다." },
+  { id:"b18", type:"comp",  diff:4.9, q:"The museum was closed on Monday, so the class visited on Tuesday instead.\nWhen did they visit?", choices:["Tuesday","Monday","Sunday","Friday"], ans:0, explain:"대신 화요일(Tuesday)에 방문했습니다." },
+  { id:"b19", type:"vocab", diff:5.3, q:"We should _____ water during a dry summer.", choices:["conserve","spill","ignore","borrow"], ans:0, explain:"가뭄에는 물을 아껴 써야(conserve) 합니다." },
+  { id:"b20", type:"vocab", diff:5.8, q:"The puzzle was _____, taking almost an hour.", choices:["tricky","tiny","plain","neat"], ans:0, explain:"한 시간 가까이 걸렸으므로 까다로운(tricky) 문제입니다." },
+  { id:"b21", type:"comp",  diff:6.3, q:"Although the forecast predicted rain, the sky stayed clear all afternoon.\nWhat happened?", choices:["No rain fell","Heavy storms hit","Snow began","Night came early"], ans:0, explain:"예보와 달리 오후 내내 맑았습니다." },
+  { id:"b22", type:"vocab", diff:6.8, q:"Scientists _____ the results before publishing.", choices:["verify","erase","delay","scatter"], ans:0, explain:"발표 전에 결과를 검증합니다(verify)." },
+  { id:"b23", type:"vocab", diff:7.5, q:"The speech was _____, avoiding empty slogans.", choices:["substantive","trivial","awkward","brittle"], ans:0, explain:"공허한 구호를 피한 실질적인(substantive) 연설입니다." },
+  { id:"b24", type:"comp",  diff:8.2, q:"Higher fuel prices led commuters to share rides more often.\nWhat is the main effect?", choices:["More carpooling","Fewer roads","Longer nights","Cheaper cars"], ans:0, explain:"연료비 상승으로 카풀·합승이 늘었습니다." }
 ];
 
-const STORAGE_KEY = "sr_k12_save_v3";
+const STORAGE_KEY = "sr_k12_save_v4";
 let state = {
   apiKey: localStorage.getItem("sr_gemini_key") || "",
   mode: "exam",
@@ -59,10 +87,12 @@ let state = {
   step: 0,
   streakWrong: 0,
   logs: [],
+  usedBankIds: [],
   recent: [],
   current: null,
   startTs: 0,
-  prefetch: { up: null, down: null, upReady: false, downReady: false }
+  lastApiError: "",
+  aiStatus: { state: "idle", label: "확인 전", detail: "API 키를 입력하고 연결 확인을 눌러주세요." }
 };
 
 function speak(text) {
@@ -74,8 +104,7 @@ function speak(text) {
   window.speechSynthesis.speak(u);
 }
 
-function estimateEAP(logsOverride = null) {
-  const logs = logsOverride || state.logs;
+function estimateEAP() {
   const grid = [];
   for (let t = 0.5; t <= 10.0; t += 0.25) grid.push(Number(t.toFixed(2)));
   const priorMean = state.gradeBand === "k12" ? 1.8 : state.gradeBand === "e35" ? 3.8 : 6.2;
@@ -86,7 +115,7 @@ function estimateEAP(logsOverride = null) {
   const post = grid.map(t => {
     const prior = Math.exp(-0.5 * Math.pow((t - priorMean) / priorSd, 2));
     let lik = 1;
-    for (const l of logs) {
+    for (const l of state.logs) {
       const guessFloor = l.rt < 1200 && !l.correct ? 0.25 : 0.0;
       const p = guessFloor + (1 - guessFloor) / (1 + Math.exp(-a * (t - l.q.diff)));
       lik *= l.correct ? Math.max(p, 1e-4) : Math.max(1 - p, 1e-4);
@@ -102,15 +131,6 @@ function estimateEAP(logsOverride = null) {
   return { atos: Number(mean.toFixed(2)), sem: Number(Math.sqrt(varSum).toFixed(2)) };
 }
 
-function predictNextTheta(isCorrect) {
-  const q = state.current;
-  const simLogs = [...state.logs, { q, correct: isCorrect, rt: 3000 }];
-  const est = estimateEAP(simLogs);
-  const damping = !isCorrect && (state.streakWrong + 1) >= 3 ? 0.5 : 1.0;
-  const minFloor = state.gradeBand === "k12" ? 0.5 : 1.0;
-  return Math.max(minFloor, Math.min(11.0, state.theta + (est.atos - state.theta) * 0.65 * damping));
-}
-
 function estimateLexile(atos) {
   const c = Math.round(110 + atos * 115);
   return `${Math.max(50, c - 85)}L–${c + 85}L`;
@@ -120,25 +140,93 @@ function saveProgress() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({
     mode: state.mode, gradeBand: state.gradeBand, theta: state.theta,
     offset: state.offset, totalQ: state.totalQ, step: state.step,
-    streakWrong: state.streakWrong, logs: state.logs
+    streakWrong: state.streakWrong, logs: state.logs, usedBankIds: state.usedBankIds
   }));
+}
+
+function renderStatusBox() {
+  const s = state.aiStatus;
+  return `
+    <div class="status-box">
+      <div class="row" style="gap:8px;justify-content:flex-start">
+        <span class="status-pill ${s.state}">AI 문제 생성: ${s.label}</span>
+        <span class="muted">${s.detail}</span>
+      </div>
+      <button type="button" class="secondary" onclick="checkAIConnection()">연결 확인</button>
+    </div>
+  `;
+}
+
+async function checkAIConnection(keyOverride = null) {
+  const key = (keyOverride !== null ? keyOverride : (document.getElementById("apiKeyInput")?.value ?? state.apiKey)).trim();
+  state.apiKey = key;
+  localStorage.setItem("sr_gemini_key", key);
+
+  if (!key) {
+    state.aiStatus = { state: "warn", label: "생성 불가 (키 없음)", detail: "내장 은행 24문항으로만 진행됩니다." };
+    renderStart();
+    return false;
+  }
+
+  state.aiStatus = { state: "idle", label: "확인 중...", detail: "모델 응답을 점검하고 있습니다." };
+  renderStart();
+
+  let lastErr = "";
+  for (const model of MODEL_CANDIDATES) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": key
+        },
+        signal: ctrl.signal,
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "Reply with OK only." }] }],
+          generationConfig: { maxOutputTokens: 8, temperature: 0 }
+        })
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        state.aiStatus = { state: "ok", label: "생성 가능", detail: `연결 성공 (${model})` };
+        renderStart();
+        return true;
+      }
+      lastErr = `${model} HTTP ${res.status}`;
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = e.name === "AbortError" ? `${model} 시간초과` : `${model} 네트워크 오류`;
+    }
+  }
+
+  const isBusy = lastErr.includes("503") || lastErr.includes("429");
+  state.aiStatus = {
+    state: isBusy ? "warn" : "bad",
+    label: isBusy ? "일시 생성 불가" : "생성 불가",
+    detail: `${lastErr} — 시작 시 내장 은행으로 자동 전환됩니다.`
+  };
+  renderStart();
+  return false;
 }
 
 function renderStart() {
   const saved = localStorage.getItem(STORAGE_KEY);
   document.getElementById("app").innerHTML = `
     <div class="row">
-      <span class="badge">SR 실전형 v3 · 백그라운드 프리페치</span>
-      <span class="muted">1문항 정밀도 + 대기 시간 단축</span>
+      <span class="badge">SR 실전형 v4.1 · 연결 점검</span>
+      <span class="muted">1문항 순차 · 503 재시도 · 24문항 은행</span>
     </div>
     <h2 style="margin:12px 0 6px">영어 Star Reading 모의 진단</h2>
     <p class="muted" style="line-height:1.6">
-      문제를 푸는 동안 정답·오답 시 나올 <b>다음 1문항(상승/하강)</b>을 미리 받아둡니다.
-      <b>실전 측정 모드</b>에서는 TTS가 꺼진 묵독으로 진행됩니다.
+      시작 전에 AI 문제 생성 가능 여부를 바로 확인할 수 있습니다.
     </p>
-    <div style="display:grid;gap:12px;margin-top:16px">
+    <div style="display:grid;gap:12px;margin-top:14px">
+      ${renderStatusBox()}
       <label class="muted">Gemini API Key (브라우저 로컬 저장)<br/>
-        <input id="apiKeyInput" type="password" style="width:100%;margin-top:4px" value="${state.apiKey}" placeholder="API 키 입력 (비워두면 샘플 폴백)" />
+        <input id="apiKeyInput" type="password" style="width:100%;margin-top:4px" value="${state.apiKey}" placeholder="API 키 입력 (비워두면 내장 은행만 사용)" />
       </label>
       <div class="row" style="justify-content:flex-start">
         <select id="modeSelect">
@@ -174,8 +262,8 @@ function startNew() {
   state.totalQ = parseInt(document.getElementById("totalQ").value, 10);
   state.offset = parseFloat(document.getElementById("offsetInput").value) || 0;
   state.theta = state.gradeBand === "k12" ? 1.6 : state.gradeBand === "e35" ? 3.6 : 6.0;
-  state.step = 0; state.streakWrong = 0; state.logs = []; state.recent = [];
-  state.prefetch = { up: null, down: null, upReady: false, downReady: false };
+  state.step = 0; state.streakWrong = 0; state.logs = []; state.usedBankIds = []; state.recent = [];
+  state.lastApiError = "";
   saveProgress();
   loadQuestion();
 }
@@ -184,13 +272,58 @@ function resumeSaved() {
   const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
   Object.assign(state, raw);
   state.apiKey = localStorage.getItem("sr_gemini_key") || state.apiKey;
-  state.prefetch = { up: null, down: null, upReady: false, downReady: false };
+  state.lastApiError = "";
   loadQuestion();
 }
 
 function pickType() {
   const vocabRatio = state.gradeBand === "k12" ? 0.75 : state.gradeBand === "e35" ? 0.65 : 0.6;
   return Math.random() < vocabRatio ? "vocab" : "comp";
+}
+
+function pickFallback(targetAtos, type) {
+  let pool = BANK.filter(x => !state.usedBankIds.includes(x.id));
+  if (!pool.length) {
+    state.usedBankIds = [];
+    pool = [...BANK];
+  }
+  pool.sort((a, b) => {
+    const typePenaltyA = a.type === type ? 0 : 0.6;
+    const typePenaltyB = b.type === type ? 0 : 0.6;
+    return (Math.abs(a.diff - targetAtos) + typePenaltyA) - (Math.abs(b.diff - targetAtos) + typePenaltyB);
+  });
+  const chosen = pool[0];
+  state.usedBankIds.push(chosen.id);
+  return { ...chosen };
+}
+
+async function callModelOnce(model, prompt, signal) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const delays = [0, 1500];
+  let res = null;
+
+  for (let i = 0; i < delays.length; i++) {
+    if (delays[i]) await new Promise(r => setTimeout(r, delays[i]));
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": state.apiKey
+      },
+      signal,
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.65 }
+      })
+    });
+    if (res.status !== 503 && res.status !== 429) break;
+  }
+
+  if (!res.ok) throw new Error(`${model}: HTTP ${res.status}`);
+  const j = await res.json();
+  const parsed = JSON.parse(j.candidates[0].content.parts[0].text);
+  if (!parsed.q || !Array.isArray(parsed.choices) || parsed.choices.length !== 4) throw new Error("Bad schema");
+  return parsed;
 }
 
 async function fetchAIQuestion(targetAtos, type) {
@@ -201,108 +334,66 @@ async function fetchAIQuestion(targetAtos, type) {
   const prompt = `Create ONE Star Reading style multiple-choice question.
 Target ATOS: ${targetAtos.toFixed(1)} (0.5 to 11.0). Type: ${type === "vocab" ? "vocabulary in context" : "short passage comprehension"}.
 ${k12Rule}
-Avoid repeating: ${state.recent.slice(-6).join(" | ") || "none"}.
+Avoid repeating: ${state.recent.slice(-8).join(" | ") || "none"}.
 Return ONLY JSON: {"type":"${type}","diff":${targetAtos.toFixed(1)},"q":"...","choices":["A","B","C","D"],"ans":0,"explain":"한국어 짧은 해설"}`;
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": state.apiKey
-    },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.65 }
-    })
-  });
-  if (!res.ok) throw new Error(`API HTTP ${res.status}`);
-  const j = await res.json();
-  const parsed = JSON.parse(j.candidates[0].content.parts[0].text);
-  if (!parsed.q || !Array.isArray(parsed.choices) || parsed.choices.length !== 4) throw new Error("Bad schema");
-  return parsed;
-}
-
-// 현재 문제를 푸는 동안 정답/오답 2가지 분기를 미리 생성
-function triggerPrefetch() {
-  if (!state.apiKey || state.step + 1 >= state.totalQ) return;
-  const myStep = state.step;
-  const upTheta = predictNextTheta(true);
-  const downTheta = predictNextTheta(false);
-
-  state.prefetch = { up: null, down: null, upReady: false, downReady: false };
-
-  const loadBranch = (branch, targetTheta) => {
-    const p = fetchAIQuestion(targetTheta, pickType())
-      .then(q => {
-        if (state.step === myStep && q) {
-          state.prefetch[branch + "Ready"] = true;
-          updatePrefetchBadge();
-        }
-        return q;
-      })
-      .catch(err => {
-        console.warn(`프리페치(${branch}) 실패:`, err);
-        return null;
-      });
-    state.prefetch[branch] = p;
-  };
-
-  loadBranch("up", upTheta);
-  loadBranch("down", downTheta);
-}
-
-function updatePrefetchBadge() {
-  const el = document.getElementById("prefetchBadge");
-  if (!el) return;
-  if (state.prefetch.upReady && state.prefetch.downReady) {
-    el.innerHTML = `<span class="badge ready">다음 문제 준비 완료</span>`;
+  let lastErr = "";
+  for (const model of MODEL_CANDIDATES) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      const q = await callModelOnce(model, prompt, ctrl.signal);
+      clearTimeout(timer);
+      state.lastApiError = "";
+      return { ...q, model };
+    } catch (e) {
+      clearTimeout(timer);
+      lastErr = e.name === "AbortError" ? `${model}: timeout` : e.message;
+    }
   }
+  state.lastApiError = lastErr;
+  throw new Error(lastErr);
 }
 
-async function loadQuestion(preloadedPromise = null) {
+async function loadQuestion() {
   const pct = Math.round((state.step / state.totalQ) * 100);
+  const type = pickType();
+
+  document.getElementById("app").innerHTML = `
+    <div class="row">
+      <span class="badge">문항 ${state.step + 1} / ${state.totalQ}</span>
+      <span class="muted">${state.mode === "exam" ? "실전(묵독)" : "연습(TTS)"} · 현재 ATOS ${(state.theta + state.offset).toFixed(1)}</span>
+    </div>
+    <div class="bar"><div style="width:${pct}%"></div></div>
+    <div class="loading">문제 불러오는 중...</div>
+  `;
 
   let q = null, src = "AI";
-  // 프리페치된 프로미스가 있으면 대기 화면을 최소화하며 바로 수령
-  if (preloadedPromise) {
-    document.getElementById("app").innerHTML = `
-      <div class="row">
-        <span class="badge">문항 ${state.step + 1} / ${state.totalQ}</span>
-        <span class="muted">현재 ATOS ${(state.theta + state.offset).toFixed(1)}</span>
-      </div>
-      <div class="bar"><div style="width:${pct}%"></div></div>
-      <div class="loading">다음 문제 불러오는 중...</div>
-    `;
-    try { q = await preloadedPromise; } catch (_) {}
+  try {
+    q = await fetchAIQuestion(state.theta, type);
+    if (q?.model) src = `AI (${q.model})`;
+  } catch (e) {
+    console.warn("AI 문항 생성 실패, 내장 은행 사용:", e);
+    src = "은행 폴백";
+    q = pickFallback(state.theta, type);
   }
-
-  if (!q && !preloadedPromise) {
-    document.getElementById("app").innerHTML = `
-      <div class="row">
-        <span class="badge">문항 ${state.step + 1} / ${state.totalQ}</span>
-        <span class="muted">${state.mode === "exam" ? "실전(묵독)" : "연습(TTS)"} · 현재 ATOS ${(state.theta + state.offset).toFixed(1)}</span>
-      </div>
-      <div class="bar"><div style="width:${pct}%"></div></div>
-      <div class="loading">문제 불러오는 중...</div>
-    `;
-    try { q = await fetchAIQuestion(state.theta, pickType()); } catch (e) { console.warn("AI 문항 생성 실패:", e); }
+  if (!q) {
+    src = "은행 폴백";
+    q = pickFallback(state.theta, type);
   }
-
-  if (!q) { src = "폴백"; q = FALLBACK[state.step % FALLBACK.length]; }
 
   state.current = { ...q, src };
   state.recent.push(q.q.slice(0, 36));
   state.startTs = performance.now();
 
   const isPractice = state.mode === "practice";
+  const isFallback = src.includes("폴백");
   document.getElementById("app").innerHTML = `
     <div class="row">
       <div class="row">
         <span class="badge">문항 ${state.step + 1} / ${state.totalQ}</span>
         <span class="badge ${isPractice ? "" : "silent"}">${isPractice ? "연습 모드" : "실전 묵독"}</span>
-        <span class="muted">${src}</span>
-        <span id="prefetchBadge"></span>
+        <span class="badge ${isFallback ? "warn" : ""}">${src}</span>
       </div>
       <div class="row">
         ${isPractice ? `<button class="secondary" onclick="speak(state.current.q)">🔊 소리 듣기</button>` : ""}
@@ -310,15 +401,13 @@ async function loadQuestion(preloadedPromise = null) {
       </div>
     </div>
     <div class="bar"><div style="width:${pct}%"></div></div>
+    ${isFallback && state.lastApiError ? `<div class="muted" style="margin-bottom:8px;color:var(--warn)">API 일시 오류(${state.lastApiError})로 중복 제외 내장 은행 출제 중</div>` : ""}
     <div class="stem">${q.q}</div>
     <div class="choices">
       ${q.choices.map((c,i) => `<button class="choice" onclick="submitAns(${i})">${c}</button>`).join("")}
     </div>
   `;
   if (isPractice && state.gradeBand === "k12") speak(q.q);
-
-  // 현재 문항이 화면에 뜨자마자 다음 예상 2문항을 백그라운드에서 생성 시작
-  triggerPrefetch();
 }
 
 function saveAndExit() {
@@ -332,10 +421,6 @@ function submitAns(idx) {
   const q = state.current;
   const rt = Math.round(performance.now() - state.startTs);
   const correct = idx === q.ans;
-
-  // 정오답에 따라 미리 만들어둔 해당 분기의 프로미스를 선택
-  const nextPromise = correct ? state.prefetch.up : state.prefetch.down;
-
   state.logs.push({ q, idx, correct, rt });
   state.streakWrong = correct ? 0 : state.streakWrong + 1;
 
@@ -347,7 +432,7 @@ function submitAns(idx) {
   state.step++;
   saveProgress();
   if (state.step >= state.totalQ) renderResult();
-  else loadQuestion(nextPromise);
+  else loadQuestion();
 }
 
 function renderResult() {
@@ -372,3 +457,22 @@ function renderResult() {
     <h3 style="margin:22px 0 6px">문항 리뷰 (복습용 듣기 지원)</h3>
     ${state.logs.map((l,i) => `
       <div class="review-item">
+        <div class="row">
+          <div>
+            <strong>Q${i+1}.</strong> <span style="color:${l.correct ? "var(--ok)" : "var(--bad)"}">${l.correct ? "정답" : "오답"}</span>
+            <span class="muted">(${(l.rt/1000).toFixed(1)}s · ATOS ${l.q.diff} · ${l.q.src || ""})</span>
+          </div>
+          <button class="secondary" onclick="speak(state.logs[${i}].q.q.replace('_____', state.logs[${i}].q.choices[state.logs[${i}].q.ans]))">🔊 정답 문장 듣기</button>
+        </div>
+        ${l.q.q}<br/>
+        <b>정답:</b> ${l.q.choices[l.q.ans]} · <span class="muted">${l.q.explain || ""}</span>
+      </div>
+    `).join("")}
+  `;
+}
+
+renderStart();
+if (state.apiKey) checkAIConnection(state.apiKey);
+</script>
+</body>
+</html>
