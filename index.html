@@ -3,18 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Star Reading (SR) Practice Test</title>
+  <title>Star Reading (SR) Test</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #111827;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --ok: #22c55e;
-      --bad: #ef4444;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --ok: #16a34a;
+      --ok-bg: #f0fdf4;
+      --bad: #dc2626;
+      --bad-bg: #fef2f2;
+      --warn: #d97706;
+      --warn-bg: #fffbeb;
     }
     * { box-sizing: border-box; }
     body {
@@ -24,41 +28,164 @@
       color: var(--text);
       line-height: 1.55;
     }
-    .wrap { max-width: 940px; margin: 0 auto; padding: 24px 18px; }
-    header, .card {
-      background: var(--panel);
+    .wrap { max-width: 960px; margin: 0 auto; padding: 24px 18px 48px; }
+    header {
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px;
+      padding: 18px 22px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
-    header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
-    h1 { margin: 0; font-size: 1.25rem; }
+    h1 { margin: 0; font-size: 1.25rem; font-weight: 700; }
     .sub { color: var(--muted); font-size: 0.88rem; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
-    select, input, button {
-      background: var(--card); color: var(--text); border: 1px solid var(--border);
-      border-radius: 8px; padding: 9px 12px; font-size: 0.92rem;
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      margin-top: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     }
-    button { cursor: pointer; font-weight: 600; }
-    button:hover { border-color: var(--accent); }
-    button.primary { background: #0284c7; border-color: #0284c7; }
-    .card { margin-top: 16px; }
-    .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.88rem; margin-bottom: 10px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .row-between { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    input, select, button {
+      font-family: inherit;
+      font-size: 0.92rem;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      padding: 9px 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    button { cursor: pointer; font-weight: 600; transition: 0.15s ease; }
+    button:hover:not(:disabled) { background: #f1f5f9; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+    button.danger { color: var(--bad); border-color: #fecaca; background: #fff; }
+    button.danger:hover:not(:disabled) { background: var(--bad-bg); }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #eff6ff;
+      color: var(--primary);
+    }
+    .status-pill {
+      font-size: 0.84rem;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+    }
+    .status-pill.ok { color: var(--ok); background: var(--ok-bg); border-color: #bbf7d0; }
+    .status-pill.bad { color: var(--bad); background: var(--bad-bg); border-color: #fecaca; }
+    .status-pill.warn { color: var(--warn); background: var(--warn-bg); border-color: #fde68a; }
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .mode-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mode-card h3 { margin: 0; font-size: 1.05rem; }
+    .mode-card p { margin: 0; font-size: 0.88rem; color: var(--muted); flex: 1; }
     .passage {
-      background: var(--card); border-left: 3px solid var(--accent);
-      padding: 14px 16px; border-radius: 8px; margin-bottom: 14px;
+      background: #f8fafc;
+      border-left: 4px solid var(--primary);
+      padding: 14px 16px;
+      border-radius: 8px;
+      margin: 14px 0;
+      font-size: 1rem;
     }
-    .choices { display: grid; gap: 10px; }
+    .choices { display: grid; gap: 10px; margin-top: 12px; }
     .choice {
-      text-align: left; width: 100%; background: var(--card);
-      border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
+      text-align: left;
+      width: 100%;
+      padding: 13px 15px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-weight: 500;
     }
-    .choice.correct { border-color: var(--ok); background: #14532d; }
-    .choice.wrong { border-color: var(--bad); background: #450a0a; }
-    .footer-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; gap: 10px; }
+    .choice:hover:not(:disabled) { border-color: var(--primary); background: #f8fafc; }
+    .choice.correct { border-color: var(--ok); background: var(--ok-bg); color: #14532d; font-weight: 600; }
+    .choice.wrong { border-color: var(--bad); background: var(--bad-bg); color: #7f1d1d; }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 12px 0;
+    }
+    .progress-fill { height: 100%; background: var(--primary); width: 0%; transition: width 0.25s ease; }
+    .history-item {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .history-item:hover { border-color: var(--primary); background: #f8fafc; }
     .review-item { border-top: 1px solid var(--border); padding: 12px 0; }
-    .ok { color: var(--ok); }
-    .bad { color: var(--bad); }
+    .ok-text { color: var(--ok); font-weight: 600; }
+    .bad-text { color: var(--bad); font-weight: 600; }
+    .hidden { display: none !important; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .kpi { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: #f8fafc; }
+    .kpi .label { font-size: 0.78rem; color: var(--muted); }
+    .kpi .val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+
+    /* API 입력 팝업 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2);
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+    .field label { font-size: 0.85rem; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -66,113 +193,256 @@
     <header>
       <div>
         <h1>Star Reading (SR) Practice Test</h1>
-        <div class="sub">문맥 어휘 + 독해 연습 · 기본 데이터: <code>questions_1000.json</code></div>
+        <div class="sub">적응형(Adaptive) 어휘·독해 평가 · 기본 문제은행: <code>questions_1000.json</code></div>
       </div>
-      <div id="statusText" class="sub">questions_1000.json 확인 중...</div>
+      <div class="row">
+        <span id="connStatus" class="status-pill">연결 대기</span>
+        <span id="apiStatus" class="status-pill">API OFF</span>
+        <button type="button" id="btnCheckConn">접속 확인</button>
+        <button type="button" id="btnOpenApiModal">API 설정</button>
+        <button type="button" id="btnOpenHistory">결과 조회 (<span id="historyCount">0</span>)</button>
+      </div>
     </header>
 
-    <div class="card">
-      <div class="toolbar" style="margin-top:0;">
-        <label class="sub">난이도</label>
-        <select id="levelFilter">
-          <option value="all">전체</option>
-          <option value="g2">Grade 2 (ATOS ~1.5–2.8)</option>
-          <option value="g4">Grade 4–5 (ATOS ~3.5–5.5)</option>
-        </select>
-
-        <label class="sub">문항 수</label>
-        <select id="countSelect">
-          <option value="5" selected>5문항 (미니 세트)</option>
-          <option value="10">10문항</option>
-          <option value="25">25문항</option>
-          <option value="34">34문항</option>
-        </select>
-
-        <input type="text" id="jsonPath" value="questions_1000.json" style="width:185px;" />
-        <button type="button" id="btnLoadJson">다시 불러오기</button>
-        <button type="button" class="primary" id="btnStart">테스트 시작</button>
+    <!-- 1. 첫 화면 -->
+    <section id="viewHome" class="card">
+      <div class="row-between">
+        <div>
+          <h2 style="margin:0; font-size:1.1rem;">테스트 버전 선택</h2>
+          <div class="sub">학생 이름(선택)과 시작 난이도를 고른 뒤 심플 또는 실제 버전을 시작하세요.</div>
+        </div>
+        <div class="row">
+          <input type="text" id="studentName" placeholder="학생 이름 (예: 다은)" style="width:150px;" />
+          <select id="startGrade">
+            <option value="2.0">초등 2학년 수준 (ATOS 2.0)</option>
+            <option value="3.5">초등 3~4학년 수준 (ATOS 3.5)</option>
+            <option value="4.5">초등 4~5학년 수준 (ATOS 4.5)</option>
+          </select>
+        </div>
       </div>
-    </div>
 
-    <div id="quizBox" class="card" style="display:none;">
-      <div class="meta">
-        <span id="qProgress">문항 1 / 5</span>
-        <span id="qBand">Level</span>
+      <div class="row" style="margin-top:14px;">
+        <label class="sub">JSON 파일 경로</label>
+        <input type="text" id="jsonPath" value="questions_1000.json" style="width:200px;" />
+        <span id="bankInfo" class="sub"></span>
       </div>
-      <div id="qPassage" class="passage" style="display:none;"></div>
-      <h2 id="qPrompt" style="font-size:1.08rem; margin:0 0 14px;"></h2>
-      <div id="qChoices" class="choices"></div>
-      <div class="footer-nav">
-        <span id="qFeedback" class="sub"></span>
-        <button type="button" id="btnNext">다음 문항</button>
-      </div>
-    </div>
 
-    <div id="resultBox" class="card" style="display:none;">
-      <h2 style="margin-top:0;">결과 요약</h2>
-      <p id="summaryText"></p>
-      <div id="reviewList"></div>
-      <div class="toolbar">
-        <button type="button" class="primary" id="btnRetry">다시 풀기</button>
+      <div class="mode-grid">
+        <div class="mode-card">
+          <div><span class="badge">심플 버전 · 17문항</span></div>
+          <h3>심플 테스트 (절반 분량)</h3>
+          <p>실제 SR과 동일한 적응형 형식으로 <strong>17문항</strong>을 진행합니다. API 실시간 모드가 켜져 있으면 매 문항 새 문제를 생성합니다.</p>
+          <button type="button" class="primary" id="btnStartSimple">심플 버전 시작 (17문항)</button>
+        </div>
+        <div class="mode-card">
+          <div><span class="badge">실제 버전 · 34문항</span></div>
+          <h3>실제 테스트 (공식 동일 형식)</h3>
+          <p>공식 Star Reading과 동일한 <strong>34문항</strong> 적응형 구조로 어휘·독해를 측정하고 추정 ATOS를 계산합니다.</p>
+          <button type="button" class="primary" id="btnStartFull">실제 버전 시작 (34문항)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 시험 진행 화면 -->
+    <section id="viewQuiz" class="card hidden">
+      <div class="row-between">
+        <div>
+          <span id="quizModeBadge" class="badge">심플 버전</span>
+          <span id="quizProgressText" class="sub" style="margin-left:8px;">문항 1 / 17</span>
+        </div>
+        <div class="row">
+          <span id="quizAtosBadge" class="status-pill">현재 난이도 ATOS 2.0</span>
+          <button type="button" id="btnAbortQuiz">그만두기</button>
+        </div>
+      </div>
+
+      <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+
+      <div id="quizPassage" class="passage hidden"></div>
+      <h2 id="quizPrompt" style="margin:12px 0 6px; font-size:1.12rem;"></h2>
+      <div id="quizChoices" class="choices"></div>
+
+      <div class="row-between" style="margin-top:18px;">
+        <div id="quizFeedback" class="sub"></div>
+        <button type="button" class="primary" id="btnNextQuestion">다음 문항</button>
+      </div>
+    </section>
+
+    <!-- 3. 결과 화면 -->
+    <section id="viewResult" class="card hidden">
+      <div class="row-between">
+        <div>
+          <h2 id="resultTitle" style="margin:0; font-size:1.15rem;">테스트 결과</h2>
+          <div id="resultMeta" class="sub"></div>
+        </div>
+        <div class="row">
+          <button type="button" class="primary" id="btnSaveResult">이 결과 저장</button>
+          <button type="button" class="danger hidden" id="btnDeleteCurrent">이 기록 삭제</button>
+          <button type="button" id="btnGoHomeFromResult">첫 화면으로</button>
+          <button type="button" id="btnGoHistoryFromResult">결과 목록</button>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi"><div class="label">버전</div><div class="val" id="resMode">-</div></div>
+        <div class="kpi"><div class="label">정답 수</div><div class="val" id="resScore">-</div></div>
+        <div class="kpi"><div class="label">정답률</div><div class="val" id="resAccuracy">-</div></div>
+        <div class="kpi"><div class="label">추정 ATOS</div><div class="val" id="resAtos">-</div></div>
+      </div>
+
+      <h3 style="margin:18px 0 6px; font-size:1rem;">문항별 세부 결과</h3>
+      <div id="resultReviewList"></div>
+    </section>
+
+    <!-- 4. 저장된 결과 목록 화면 -->
+    <section id="viewHistory" class="card hidden">
+      <div class="row-between">
+        <div>
+          <h2 style="margin:0; font-size:1.15rem;">저장된 시험 결과 목록</h2>
+          <div class="sub">항목을 클릭하면 해당 회차의 세부 결과를 볼 수 있습니다.</div>
+        </div>
+        <div class="row">
+          <button type="button" class="danger" id="btnClearAllHistory">전체 삭제</button>
+          <button type="button" id="btnGoHomeFromHistory">첫 화면으로</button>
+        </div>
+      </div>
+      <div id="historyList" style="margin-top:12px;"></div>
+    </section>
+  </div>
+
+  <!-- API 입력 팝업 -->
+  <div id="apiModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
+    <div class="modal-card">
+      <div class="row-between">
+        <h3 id="apiModalTitle" style="margin:0;">실시간 문제 생성 API 설정</h3>
+        <button type="button" id="btnCloseApiModal">닫기</button>
+      </div>
+      <div class="sub" style="margin-top:6px;">키는 이 브라우저의 <code>localStorage</code>에만 저장됩니다.</div>
+
+      <div class="field">
+        <label for="apiKeyInput">Gemini API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="AIza..." autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="apiModelInput">모델</label>
+        <input type="text" id="apiModelInput" value="gemini-2.5-flash" />
+      </div>
+      <div class="field">
+        <label class="row" style="font-weight:500;">
+          <input type="checkbox" id="apiEnabledInput" />
+          <span>매 문항 API로 새 문제 실시간 생성 (실패 시 JSON 폴백)</span>
+        </label>
+      </div>
+
+      <div class="row-between" style="margin-top:18px;">
+        <button type="button" class="danger" id="btnClearApi">키 삭제</button>
+        <button type="button" class="primary" id="btnSaveApi">저장</button>
       </div>
     </div>
   </div>
 
   <script>
+    const HISTORY_KEY = "sr_test_results_v2";
+    const API_CFG_KEY = "sr_test_api_cfg_v1";
     const FALLBACK_QUESTIONS = [
-      {
-        id: 1, level: "g2", type: "vocab", atos: 2.0,
-        prompt: "The puppy was very _____ after running around the yard all afternoon.",
-        choices: ["exhausted", "shiny", "whisper", "polite"],
-        answer: 0, explanation: "마당을 뛰어논 뒤의 상태이므로 '지친(exhausted)'이 자연스럽습니다."
-      }
+      { id: 1, atos: 2.0, type: "vocab", passage: "", prompt: "The puppy was very _____ after running around the yard all afternoon.", choices: ["exhausted", "shiny", "whisper", "polite"], answer: 0, explanation: "마당을 뛰어논 뒤의 상태이므로 '지친(exhausted)'이 자연스럽습니다." },
+      { id: 2, atos: 2.3, type: "comprehension", passage: "Leo packed a flashlight, two apples, and his blue notebook before walking to the treehouse.", prompt: "Why did Leo most likely pack a flashlight?", choices: ["To cook dinner", "To see in dim or dark areas", "To carry his apples", "To wash his notebook"], answer: 1, explanation: "손전등은 어두운 곳을 밝히기 위해 챙깁니다." },
+      { id: 3, atos: 3.5, type: "vocab", passage: "", prompt: "Please speak in a _____ voice because the baby is sleeping.", choices: ["loud", "gentle", "heavy", "empty"], answer: 1, explanation: "아기가 자고 있으므로 '부드럽고 낮은(gentle)' 목소리가 맞습니다." },
+      { id: 4, atos: 4.5, type: "comprehension", passage: "Although the museum was crowded, Maya lingered by the astronomy display, sketching the orbit diagrams in silence.", prompt: "What does 'lingered' mean in this sentence?", choices: ["Left in a hurry", "Stayed longer than needed", "Argued with a guide", "Closed the doors"], answer: 1, explanation: "오래 머물렀다는 뜻입니다." }
     ];
 
-    let bank = [...FALLBACK_QUESTIONS];
-    let session = [];
-    let idx = 0;
-    let answers = [];
+    let bank = [];
+    let quizState = null;
+    let currentResult = null;
+    let viewingSavedId = null;
 
     const $ = (id) => document.getElementById(id);
+
+    function getApiCfg() {
+      try {
+        return JSON.parse(localStorage.getItem(API_CFG_KEY) || "{}");
+      } catch {
+        return {};
+      }
+    }
+
+    function saveApiCfg(cfg) {
+      localStorage.setItem(API_CFG_KEY, JSON.stringify(cfg));
+      syncApiBadge();
+    }
+
+    function syncApiBadge() {
+      const cfg = getApiCfg();
+      const el = $("apiStatus");
+      if (cfg.enabled && cfg.apiKey) {
+        el.textContent = "API 실시간 ON";
+        el.className = "status-pill ok";
+      } else {
+        el.textContent = "API OFF";
+        el.className = "status-pill";
+      }
+    }
+
+    function openApiModal() {
+      const cfg = getApiCfg();
+      $("apiKeyInput").value = cfg.apiKey || "";
+      $("apiModelInput").value = cfg.model || "gemini-2.5-flash";
+      $("apiEnabledInput").checked = Boolean(cfg.enabled && cfg.apiKey);
+      $("apiModal").classList.remove("hidden");
+    }
+
+    function closeApiModal() {
+      $("apiModal").classList.add("hidden");
+    }
+
+    function showView(viewId) {
+      ["viewHome", "viewQuiz", "viewResult", "viewHistory"].forEach((id) => {
+        $(id).classList.toggle("hidden", id !== viewId);
+      });
+    }
+
+    function setConnStatus(text, type = "") {
+      const el = $("connStatus");
+      el.textContent = text;
+      el.className = "status-pill" + (type ? " " + type : "");
+    }
 
     function normalizeQuestion(q, i) {
       const choices = Array.isArray(q.choices) ? q.choices : (Array.isArray(q.options) ? q.options : []);
       let answer = Number.isInteger(q.answer) ? q.answer : Number(q.correctIndex ?? q.answerIndex ?? 0);
       if (typeof q.answer === "string") {
-        const letterIdx = ["A", "B", "C", "D"].indexOf(q.answer.trim().toUpperCase());
-        if (letterIdx >= 0) answer = letterIdx;
+        const idxLetter = ["A", "B", "C", "D"].indexOf(q.answer.trim().toUpperCase());
+        if (idxLetter >= 0) answer = idxLetter;
         else {
-          const textIdx = choices.indexOf(q.answer);
-          if (textIdx >= 0) answer = textIdx;
+          const idxText = choices.indexOf(q.answer);
+          if (idxText >= 0) answer = idxText;
         }
       }
-      const atos = Number(q.atos ?? q.ATOS ?? q.level_atos ?? 2.5);
-      let level = String(q.level ?? q.grade ?? "").toLowerCase();
-      if (!level) level = atos < 3.2 ? "g2" : "g4";
-      else if (level.includes("2")) level = "g2";
-      else if (level.includes("4") || level.includes("5")) level = "g4";
-
+      const rawAtos = Number(q.atos ?? q.ATOS ?? q.level_atos ?? q.difficulty ?? 2.5);
+      const atos = Number.isFinite(rawAtos) ? rawAtos : 2.5;
       return {
-        id: q.id ?? i + 1,
-        level,
-        type: q.type ?? "vocab",
-        atos: Number.isFinite(atos) ? atos : 2.5,
+        id: q.id ?? `q_${i}_${Date.now()}`,
+        atos,
+        type: q.type ?? (q.passage || q.context ? "comprehension" : "vocab"),
         passage: q.passage ?? q.context ?? "",
         prompt: q.prompt ?? q.question ?? q.text ?? "",
         choices,
         answer: Math.max(0, Math.min(answer, Math.max(0, choices.length - 1))),
-        explanation: q.explanation ?? q.rationale ?? ""
+        explanation: q.explanation ?? q.rationale ?? "",
+        source: q.source || "json"
       };
     }
 
-    async function loadJson() {
+    async function checkConnection() {
       const file = ($("jsonPath").value || "questions_1000.json").trim().replace(/^\/+/, "");
       if (location.protocol === "file:") {
-        $("statusText").textContent = "로컬 file://에서는 fetch가 차단됩니다. GitHub Pages에서 여세요.";
-        return;
+        bank = [...FALLBACK_QUESTIONS];
+        setConnStatus("로컬(file://) 제한", "warn");
+        $("bankInfo").textContent = "GitHub Pages에서 열면 JSON 자동 접속됩니다.";
+        return false;
       }
       try {
-        $("statusText").textContent = `${file} 불러오는 중...`;
+        setConnStatus("접속 확인 중...");
         const res = await fetch(`./${file}?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
@@ -180,111 +450,335 @@
         const list = rawList.map(normalizeQuestion).filter((q) => q.prompt && q.choices.length >= 2);
         if (!list.length) throw new Error("유효한 문항 없음");
         bank = list;
-        $("statusText").textContent = `${file} (${bank.length}문항) 로드 완료`;
-      } catch (e) {
-        $("statusText").textContent = `${file} 로드 실패 (${e.message}) · 폴백 문항 사용`;
+        setConnStatus(`접속 성공 · ${bank.length}문항`, "ok");
+        $("bankInfo").textContent = `${file} 정상 연결됨 (${bank.length}문항)`;
+        return true;
+      } catch (err) {
+        bank = [...FALLBACK_QUESTIONS];
+        setConnStatus(`접속 실패 (${err.message})`, "bad");
+        $("bankInfo").textContent = `폴백 샘플(${bank.length}문항)로 임시 대기 중`;
+        return false;
       }
     }
 
-    function startTest() {
-      const lvl = $("levelFilter").value;
-      const cnt = Number($("countSelect").value) || 5;
-      const pool = lvl === "all" ? bank : bank.filter((q) => q.level === lvl);
-      const source = pool.length ? pool : bank;
-      session = [...source].sort(() => Math.random() - 0.5).slice(0, Math.min(cnt, source.length));
-      idx = 0;
-      answers = [];
-      $("resultBox").style.display = "none";
-      $("quizBox").style.display = "block";
-      renderQuestion();
+    function pickFallbackQuestion(targetAtos, usedPrompts) {
+      const available = bank.filter((q) => !usedPrompts.has(q.prompt));
+      const pool = available.length ? available : bank;
+      if (!pool.length) return FALLBACK_QUESTIONS[0];
+      const sorted = [...pool].sort((a, b) => Math.abs(a.atos - targetAtos) - Math.abs(b.atos - targetAtos));
+      const top = sorted.slice(0, Math.min(8, sorted.length));
+      return { ...top[Math.floor(Math.random() * top.length)], source: "json" };
     }
 
-    function renderQuestion() {
-      const q = session[idx];
-      $("qProgress").textContent = `문항 ${idx + 1} / ${session.length}`;
-      $("qBand").textContent = `${q.level.toUpperCase()} · ATOS ~${q.atos}`;
+    async function generateQuestionViaApi(targetAtos, step, usedPrompts) {
+      const cfg = getApiCfg();
+      if (!cfg.enabled || !cfg.apiKey) return null;
+      const model = (cfg.model || "gemini-2.5-flash").trim();
+      const recentList = [...usedPrompts].slice(-6).join(" | ");
+      const qType = step % 3 === 0 ? "comprehension" : "vocab";
+
+      const promptText = [
+        `Create one original Star Reading (SR) practice multiple-choice question for elementary/middle English learners at ATOS level ${targetAtos}.`,
+        `Type: ${qType} (${qType === "comprehension" ? "include a 1-2 sentence passage" : "passage should be empty string"}).`,
+        `Avoid duplicating these recent prompts: ${recentList || "none"}.`,
+        `Return ONLY valid JSON matching this schema: {"type":"${qType}","atos":${targetAtos},"passage":"...","prompt":"...","choices":["A","B","C","D"],"answer":0,"explanation":"한국어 한 줄 해설"}`
+      ].join("\n");
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: promptText }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.8 }
+        })
+      });
+      if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const parsed = JSON.parse(rawText);
+      const norm = normalizeQuestion({ ...parsed, source: "api" }, step);
+      if (!norm.prompt || norm.choices.length < 2) throw new Error("API 문항 형식 오류");
+      return norm;
+    }
+
+    async function fetchNextAdaptiveQuestion(targetAtos, step, usedPrompts) {
+      try {
+        const apiQ = await generateQuestionViaApi(targetAtos, step, usedPrompts);
+        if (apiQ) return apiQ;
+      } catch (err) {
+        console.warn("API 생성 실패, JSON 폴백 사용:", err);
+      }
+      return pickFallbackQuestion(targetAtos, usedPrompts);
+    }
+
+    async function startQuiz(totalQuestions, modeLabel) {
+      if (!bank.length) bank = [...FALLBACK_QUESTIONS];
+      const startAtos = Number($("startGrade").value) || 2.0;
+
+      quizState = {
+        mode: modeLabel,
+        total: totalQuestions,
+        student: ($("studentName").value || "이름 미입력").trim(),
+        currentAtos: startAtos,
+        usedPrompts: new Set(),
+        records: [],
+        currentQ: null,
+        answered: false
+      };
+
+      $("quizModeBadge").textContent = `${modeLabel} · ${totalQuestions}문항`;
+      showView("viewQuiz");
+      await loadStepQuestion(1);
+    }
+
+    async function loadStepQuestion(step) {
+      quizState.answered = false;
+      $("btnNextQuestion").disabled = true;
+      $("quizProgressText").textContent = `문항 ${step} / ${quizState.total}`;
+      $("quizAtosBadge").textContent = `목표 난이도 ATOS ${quizState.currentAtos.toFixed(1)}`;
+      $("progressFill").style.width = `${((step - 1) / quizState.total) * 100}%`;
+      $("quizPassage").classList.add("hidden");
+      $("quizPrompt").textContent = "API로 새 문제를 불러오는 중입니다...";
+      $("quizChoices").innerHTML = "";
+      $("quizFeedback").textContent = "";
+
+      const q = await fetchNextAdaptiveQuestion(quizState.currentAtos, step, quizState.usedPrompts);
+      quizState.currentQ = q;
+      quizState.usedPrompts.add(q.prompt);
+      renderQuizQuestion(step);
+    }
+
+    function renderQuizQuestion(step) {
+      const q = quizState.currentQ;
+      $("quizAtosBadge").textContent = `ATOS ${q.atos.toFixed(1)} · ${q.source === "api" ? "실시간 API" : "JSON"}`;
       if (q.passage) {
-        $("qPassage").style.display = "block";
-        $("qPassage").textContent = q.passage;
+        $("quizPassage").textContent = q.passage;
+        $("quizPassage").classList.remove("hidden");
       } else {
-        $("qPassage").style.display = "none";
+        $("quizPassage").classList.add("hidden");
       }
-      $("qPrompt").textContent = q.prompt;
-      $("qFeedback").textContent = "";
+      $("quizPrompt").textContent = q.prompt;
+      $("btnNextQuestion").textContent = step === quizState.total ? "결과 보기" : "다음 문항";
 
-      const box = $("qChoices");
+      const box = $("quizChoices");
       box.innerHTML = "";
       q.choices.forEach((choice, i) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "choice";
         btn.textContent = `${String.fromCharCode(65 + i)}. ${choice}`;
-        btn.addEventListener("click", () => selectChoice(i));
+        btn.addEventListener("click", () => handleSelectChoice(i));
         box.appendChild(btn);
       });
-      $("btnNext").textContent = idx === session.length - 1 ? "결과 보기" : "다음 문항";
     }
 
-    function selectChoice(i) {
-      const q = session[idx];
-      const buttons = [...$("qChoices").querySelectorAll(".choice")];
-      buttons.forEach((b, bi) => {
-        b.classList.remove("correct", "wrong");
+    function handleSelectChoice(i) {
+      if (quizState.answered) return;
+      quizState.answered = true;
+      $("btnNextQuestion").disabled = false;
+
+      const q = quizState.currentQ;
+      const ok = i === q.answer;
+
+      [...$("quizChoices").querySelectorAll(".choice")].forEach((b, bi) => {
+        b.disabled = true;
         if (bi === q.answer) b.classList.add("correct");
         else if (bi === i) b.classList.add("wrong");
       });
-      answers[idx] = i;
-      const ok = i === q.answer;
-      $("qFeedback").innerHTML = ok
-        ? `<span class="ok">정답!</span> ${q.explanation}`
-        : `<span class="bad">오답.</span> ${q.explanation}`;
+
+      $("quizFeedback").innerHTML = ok
+        ? `<span class="ok-text">정답!</span> ${q.explanation || ""}`
+        : `<span class="bad-text">오답.</span> ${q.explanation || ""}`;
+
+      quizState.records.push({
+        prompt: q.prompt,
+        passage: q.passage,
+        choices: q.choices,
+        picked: i,
+        answer: q.answer,
+        ok,
+        atos: q.atos,
+        source: q.source,
+        explanation: q.explanation
+      });
+
+      const nextAtos = quizState.currentAtos + (ok ? 0.3 : -0.3);
+      quizState.currentAtos = Math.max(1.0, Math.min(8.0, Number(nextAtos.toFixed(1))));
     }
 
-    function nextQuestion() {
-      if (answers[idx] === undefined) {
-        $("qFeedback").textContent = "먼저 보기를 선택해 주세요.";
+    async function handleNextQuestion() {
+      if (!quizState.answered) return;
+      if (quizState.records.length >= quizState.total) {
+        finishQuiz();
         return;
       }
-      if (idx < session.length - 1) {
-        idx += 1;
-        renderQuestion();
-      } else {
-        showResult();
-      }
+      await loadStepQuestion(quizState.records.length + 1);
     }
 
-    function showResult() {
-      $("quizBox").style.display = "none";
-      $("resultBox").style.display = "block";
-      let correct = 0;
-      let atosSum = 0;
-      const list = $("reviewList");
-      list.innerHTML = "";
+    function finishQuiz() {
+      const total = quizState.records.length;
+      const correct = quizState.records.filter((r) => r.ok).length;
+      const accuracy = total ? ((correct / total) * 100).toFixed(1) : "0.0";
+      const estAtos = quizState.currentAtos.toFixed(1);
+      const finishedAt = new Date().toLocaleString("ko-KR", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
 
-      session.forEach((q, i) => {
-        const picked = answers[i];
-        const ok = picked === q.answer;
-        if (ok) { correct += 1; atosSum += q.atos; }
+      currentResult = {
+        id: "res_" + Date.now(),
+        student: quizState.student,
+        mode: quizState.mode,
+        total,
+        correct,
+        accuracy,
+        estAtos,
+        dateText: finishedAt,
+        records: quizState.records
+      };
+      viewingSavedId = null;
+      renderResultView(currentResult, false);
+      showView("viewResult");
+    }
+
+    function renderResultView(res, isSaved) {
+      $("resultTitle").textContent = `${res.student} · ${res.mode} 결과`;
+      $("resultMeta").textContent = `시험 일시: ${res.dateText}${isSaved ? " (저장된 기록)" : " (미저장)"}`;
+      $("resMode").textContent = res.mode;
+      $("resScore").textContent = `${res.correct} / ${res.total}`;
+      $("resAccuracy").textContent = `${res.accuracy}%`;
+      $("resAtos").textContent = `ATOS ${res.estAtos}`;
+
+      $("btnSaveResult").classList.toggle("hidden", isSaved);
+      $("btnDeleteCurrent").classList.toggle("hidden", !isSaved);
+
+      const list = $("resultReviewList");
+      list.innerHTML = "";
+      res.records.forEach((r, i) => {
         const div = document.createElement("div");
         div.className = "review-item";
         div.innerHTML = `
-          <div><strong>Q${i + 1}.</strong> ${q.prompt} — <span class="${ok ? "ok" : "bad"}">${ok ? "정답" : "오답"}</span></div>
-          <div class="sub">선택: ${q.choices[picked] ?? "-"} / 정답: ${q.choices[q.answer]}</div>
-          <div class="sub">${q.explanation}</div>
+          <div><strong>Q${i + 1}.</strong> ${r.prompt} <span class="${r.ok ? "ok-text" : "bad-text"}">[${r.ok ? "정답" : "오답"}]</span></div>
+          <div class="sub">내 선택: ${r.choices[r.picked] ?? "-"} / 정답: ${r.choices[r.answer]} · ATOS ${r.atos} · ${r.source === "api" ? "API" : "JSON"}</div>
+          ${r.explanation ? `<div class="sub">${r.explanation}</div>` : ""}
         `;
         list.appendChild(div);
       });
-
-      const estAtos = correct ? (atosSum / correct).toFixed(1) : "1.5 이하";
-      $("summaryText").textContent = `점수: ${correct} / ${session.length} · 연습 기준 추정 ATOS: ${estAtos}`;
     }
 
-    $("btnLoadJson").addEventListener("click", loadJson);
-    $("btnStart").addEventListener("click", startTest);
-    $("btnNext").addEventListener("click", nextQuestion);
-    $("btnRetry").addEventListener("click", startTest);
+    function getHistory() {
+      try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
+    }
+    function setHistory(arr) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(arr));
+      $("historyCount").textContent = arr.length;
+    }
+    function saveCurrentResult() {
+      if (!currentResult) return;
+      const list = getHistory();
+      list.unshift(currentResult);
+      setHistory(list);
+      viewingSavedId = currentResult.id;
+      renderResultView(currentResult, true);
+      alert("결과가 저장되었습니다.");
+    }
+    function deleteResultById(id) {
+      if (!confirm("이 시험 기록을 삭제할까요?")) return;
+      const next = getHistory().filter((item) => item.id !== id);
+      setHistory(next);
+      if (viewingSavedId === id) {
+        viewingSavedId = null;
+        openHistoryView();
+      } else {
+        renderHistoryList();
+      }
+    }
+    function openHistoryView() {
+      renderHistoryList();
+      showView("viewHistory");
+    }
+    function renderHistoryList() {
+      const list = getHistory();
+      const box = $("historyList");
+      box.innerHTML = "";
+      if (!list.length) {
+        box.innerHTML = `<div class="sub" style="padding:18px 0;">저장된 시험 결과가 없습니다.</div>`;
+        return;
+      }
+      list.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+        row.innerHTML = `
+          <div>
+            <div><strong>${item.student}</strong> · <span class="badge">${item.mode}</span></div>
+            <div class="sub">${item.dateText} · ${item.correct}/${item.total} (${item.accuracy}%) · 추정 ATOS ${item.estAtos}</div>
+          </div>
+          <div class="row">
+            <button type="button" data-open="${item.id}">세부 보기</button>
+            <button type="button" class="danger" data-del="${item.id}">삭제</button>
+          </div>
+        `;
+        row.querySelector(`[data-open="${item.id}"]`).addEventListener("click", (e) => {
+          e.stopPropagation();
+          currentResult = item;
+          viewingSavedId = item.id;
+          renderResultView(item, true);
+          showView("viewResult");
+        });
+        row.querySelector(`[data-del="${item.id}"]`).addEventListener("click", (e) => {
+          e.stopPropagation();
+          deleteResultById(item.id);
+        });
+        row.addEventListener("click", () => {
+          currentResult = item;
+          viewingSavedId = item.id;
+          renderResultView(item, true);
+          showView("viewResult");
+        });
+        box.appendChild(row);
+      });
+    }
 
-    loadJson();
+    // 이벤트 연결
+    $("btnOpenApiModal").addEventListener("click", openApiModal);
+    $("btnCloseApiModal").addEventListener("click", closeApiModal);
+    $("apiModal").addEventListener("click", (e) => { if (e.target === $("apiModal")) closeApiModal(); });
+    $("btnSaveApi").addEventListener("click", () => {
+      const apiKey = $("apiKeyInput").value.trim();
+      const model = ($("apiModelInput").value || "gemini-2.5-flash").trim();
+      const enabled = $("apiEnabledInput").checked && Boolean(apiKey);
+      saveApiCfg({ apiKey, model, enabled });
+      closeApiModal();
+    });
+    $("btnClearApi").addEventListener("click", () => {
+      saveApiCfg({ apiKey: "", model: "gemini-2.5-flash", enabled: false });
+      $("apiKeyInput").value = "";
+      $("apiEnabledInput").checked = false;
+    });
+
+    $("btnCheckConn").addEventListener("click", checkConnection);
+    $("btnOpenHistory").addEventListener("click", openHistoryView);
+    $("btnStartSimple").addEventListener("click", () => startQuiz(17, "심플 버전"));
+    $("btnStartFull").addEventListener("click", () => startQuiz(34, "실제 버전"));
+    $("btnNextQuestion").addEventListener("click", handleNextQuestion);
+    $("btnAbortQuiz").addEventListener("click", () => {
+      if (confirm("진행 중인 테스트를 종료하고 첫 화면으로 돌아갈까요?")) showView("viewHome");
+    });
+    $("btnSaveResult").addEventListener("click", saveCurrentResult);
+    $("btnDeleteCurrent").addEventListener("click", () => { if (viewingSavedId) deleteResultById(viewingSavedId); });
+    $("btnGoHomeFromResult").addEventListener("click", () => showView("viewHome"));
+    $("btnGoHistoryFromResult").addEventListener("click", openHistoryView);
+    $("btnGoHomeFromHistory").addEventListener("click", () => showView("viewHome"));
+    $("btnClearAllHistory").addEventListener("click", () => {
+      if (!confirm("저장된 모든 시험 기록을 삭제할까요?")) return;
+      setHistory([]);
+      renderHistoryList();
+    });
+
+    $("historyCount").textContent = getHistory().length;
+    syncApiBadge();
+    checkConnection();
   </script>
 </body>
 </html>
