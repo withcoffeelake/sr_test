@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Star Reading 실전형 모의 진단 (모드 분리)</title>
+  <!-- Tailwind CSS for responsive, modern styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f6f8fb;
+      color: #18202c;
+    }
+    .choice-btn {
+      transition: all 0.15s ease;
+    }
+    .choice-btn:hover {
+      border-color: #2563eb;
+      background-color: #eff6ff;
+      transform: translateY(-1px);
+    }
+    .choice-btn:active {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="min-h-screen py-6 px-4 sm:py-10">
+  <!-- Main Container (max-width 800px) -->
+  <main class="mx-auto w-full max-w-[800px]">
+    <div id="app" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-7 shadow-[0_6px_24px_rgba(15,23,42,0.06)]">
+      <!-- Dynamic views rendered here -->
+    </div>
+    <footer class="mt-4 text-center text-xs text-slate-400">
+      * 본 진단은 Star Reading(SR) 적응형 구조를 근사한 학습용 모의 테스트이며, 공식 성적과는 차이가 있을 수 있습니다.
+    </footer>
+  </main>
+
+  <script>
+    // Gemini API model configuration
+    const MODEL = "gemini-2.5-flash";
+    const STORAGE_KEY = "sr_k12_save_v2";
+    const API_KEY_STORAGE = "sr_gemini_key";
+
+    /**
+     * Built-in rich question bank (16 questions spanning ATOS 1.0 - 5.2)
+     * Used seamlessly when no API key is entered or if an API call fails.
+     */
+    const BUILTIN_BANK = [
+      // ATOS 1.0 - 1.9 (초1·2 기초 어휘 & 단문 독해)
+      { id: "b1", type: "vocab", diff: 1.0, q: "The cat sat on the soft _____.", choices: ["mat", "rock", "cloud", "train"], ans: 0, explain: "고양이가 앉는 부드러운 바닥 깔개는 mat(매트)입니다." },
+      { id: "b2", type: "vocab", diff: 1.3, q: "I drink cold _____ when I am thirsty.", choices: ["water", "bread", "paper", "grass"], ans: 0, explain: "목이 마를 때(thirsty) 마시는 것은 water(물)입니다." },
+      { id: "b3", type: "vocab", diff: 1.6, q: "Tom is _____ because he got a new bike.", choices: ["happy", "angry", "tired", "hungry"], ans: 0, explain: "새 자전거를 받아 기분이 좋은 상태는 happy(행복한)입니다." },
+      { id: "b4", type: "comp",  diff: 1.8, q: "Ben has a red ball. He plays with his dog in the park.\nWhere does Ben play?", choices: ["In the park", "In the kitchen", "At school", "In bed"], ans: 0, explain: "지문에 'in the park(공원에서)'라고 나와 있습니다." },
+
+      // ATOS 2.0 - 2.9 (초1·2 심화 ~ 초3 기초)
+      { id: "b5", type: "comp",  diff: 2.1, q: "Mia put on her coat and boots. It was cold outside.\nWhat did Mia wear?", choices: ["A coat and boots", "A swimsuit", "Sunglasses", "Shorts"], ans: 0, explain: "추운 날씨라 coat(코트)와 boots(부츠)를 입었습니다." },
+      { id: "b6", type: "vocab", diff: 2.4, q: "Please _____ your hands before dinner.", choices: ["wash", "draw", "hide", "throw"], ans: 0, explain: "저녁 식사 전에는 손을 씻어야(wash) 합니다." },
+      { id: "b7", type: "vocab", diff: 2.6, q: "The turtle walks very _____, so it takes a long time.", choices: ["slowly", "loudly", "brightly", "angrily"], ans: 0, explain: "오래 걸리는 이유이므로 거북이가 천천히(slowly) 걷는다는 뜻이 됩니다." },
+      { id: "b8", type: "comp",  diff: 2.9, q: "Sam packed an umbrella and a raincoat. Dark clouds filled the sky.\nWhat will probably happen next?", choices: ["It will rain", "It will snow heavily", "The sun will get very hot", "Leaves will turn brown"], ans: 0, explain: "우산과 우비를 챙기고 먹구름이 끼었으므로 곧 비가 올 것임을 알 수 있습니다." },
+
+      // ATOS 3.0 - 3.9 (초3·5 중학년 수준)
+      { id: "b9",  type: "vocab", diff: 3.1, q: "After hiking for four hours, the children felt completely _____.", choices: ["exhausted", "curious", "polite", "generous"], ans: 0, explain: "4시간 동안 등산을 했으므로 완전히 지친(exhausted) 상태가 자연스럽습니다." },
+      { id: "b10", type: "comp",  diff: 3.4, q: "Frogs lay eggs in water. Tadpoles hatch from the eggs and later grow legs to live on land.\nWhat happens right after the eggs hatch?", choices: ["Tadpoles come out", "Frogs start flying", "Tadpoles lose their tails first", "Eggs sink into sand"], ans: 0, explain: "알이 부화하면(hatch) 올챙이(tadpoles)가 나온다고 설명하고 있습니다." },
+      { id: "b11", type: "vocab", diff: 3.6, q: "The museum's new dinosaur exhibit was so _____ that lines stretched around the block.", choices: ["popular", "fragile", "ordinary", "reluctant"], ans: 0, explain: "줄이 블록 끝까지 길게 늘어서 있을 만큼 인기 있는(popular) 전시입니다." },
+      { id: "b12", type: "comp",  diff: 3.9, q: "Unlike nocturnal animals that sleep during the day, owls hunt mainly after dusk.\nWhat does 'nocturnal' mean?", choices: ["Active at night", "Afraid of water", "Very fast runners", "Plant eaters"], ans: 0, explain: "낮에 자고 해 질 녘 이후에 사냥하는 습성에서 야행성(active at night)을 추론할 수 있습니다." },
+
+      // ATOS 4.0 - 5.2 (초5+ ~ 중등 기초)
+      { id: "b13", type: "vocab", diff: 4.2, q: "To save money for a new laptop, Leo decided to _____ his spending on snacks.", choices: ["reduce", "celebrate", "ignore", "double"], ans: 0, explain: "노트북을 살 돈을 모으기 위해 간식 지출을 줄이기(reduce)로 결정했습니다." },
+      { id: "b14", type: "comp",  diff: 4.5, q: "Solar panels convert sunlight into electricity without producing smoke. However, they generate less power on cloudy days.\nWhich statement is true according to the passage?", choices: ["Weather affects how much power solar panels make", "Solar panels produce thick smoke", "Solar panels only work at night", "Cloudy days double solar energy"], ans: 0, explain: "흐린 날 발전량이 줄어든다는 문장에서 날씨가 전력 생산량에 영향을 줌을 알 수 있습니다." },
+      { id: "b15", type: "vocab", diff: 4.8, q: "Her explanation was clear and _____, helping everyone understand in just one minute.", choices: ["concise", "confusing", "careless", "hostile"], ans: 0, explain: "단 1분 만에 모두가 이해하도록 도왔으므로 간결하고 명확한(concise) 설명입니다." },
+      { id: "b16", type: "comp",  diff: 5.2, q: "Many cities are planting more trees along busy streets. Trees provide shade in summer and help filter dust from the air.\nWhy are cities planting trees?", choices: ["To cool streets and improve air quality", "To block sunlight inside shops", "To make roads narrower", "To replace streetlights"], ans: 0, explain: "그늘을 제공하고 공기 중 먼지를 거르기 위해 나무를 심는다는 내용입니다." }
+    ];
+
+    // Application state
+    let state = {
+      apiKey: localStorage.getItem(API_KEY_STORAGE) || "",
+      mode: "exam", // "exam" (실전 묵독) | "practice" (연습 TTS 허용)
+      gradeBand: "k12", // "k12" | "e35" | "sec"
+      theta: 1.6,
+      offset: 0.0,
+      totalQ: 34,
+      step: 0,
+      streakWrong: 0,
+      logs: [],
+      usedIds: [],
+      recentPrompts: [],
+      current: null,
+      startTs: 0
+    };
+
+    /**
+     * Web Speech API TTS helper (en-US)
+     */
+    function speak(text) {
+      if (!("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const cleaned = text.replace(/_____/g, "blank").replace(/\n/g, ". ");
+        const u = new SpeechSynthesisUtterance(cleaned);
+        u.lang = "en-US";
+        u.rate = state.gradeBand === "k12" ? 0.88 : 0.98;
+        window.speechSynthesis.speak(u);
+      } catch (e) {
+        console.warn("TTS playback skipped:", e);
+      }
+    }
+
+    /**
+     * Stop any active speech synthesis
+     */
+    function stopSpeech() {
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    /**
+     * 2PL-approximated EAP (Expected A Posteriori) ability estimation with SEM
+     */
+    function estimateEAP() {
+      const grid = [];
+      for (let t = 0.5; t <= 10.0; t += 0.25) {
+        grid.push(Number(t.toFixed(2)));
+      }
+      const priorMean = state.gradeBand === "k12" ? 1.8 : state.gradeBand === "e35" ? 3.8 : 6.2;
+      const priorSd = 1.6;
+      const a = 1.25; // Discrimination parameter
+
+      let norm = 0;
+      let mean = 0;
+      let varSum = 0;
+
+      const post = grid.map((t) => {
+        const prior = Math.exp(-0.5 * Math.pow((t - priorMean) / priorSd, 2));
+        let lik = 1;
+        for (const l of state.logs) {
+          // Flag ultra-fast wrong guesses (< 1.2s) with guessing floor adjustment
+          const guessFloor = l.rt < 1200 && !l.correct ? 0.25 : 0.0;
+          const p = guessFloor + (1 - guessFloor) / (1 + Math.exp(-a * (t - l.q.diff)));
+          lik *= l.correct ? Math.max(p, 1e-4) : Math.max(1 - p, 1e-4);
+        }
+        const w = prior * lik;
+        norm += w;
+        return { t, w };
+      });
+
+      if (norm === 0) return { atos: state.theta, sem: 0.7 };
+      for (const p of post) mean += p.t * (p.w / norm);
+      for (const p of post) varSum += Math.pow(p.t - mean, 2) * (p.w / norm);
+      return {
+        atos: Number(mean.toFixed(2)),
+        sem: Number(Math.sqrt(varSum).toFixed(2))
+      };
+    }
+
+    /**
+     * Approximate Lexile range from ATOS level
+     */
+    function estimateLexile(atos) {
+      const center = Math.round(110 + atos * 115);
+      return `${Math.max(50, center - 85)}L–${center + 85}L`;
+    }
+
+    /**
+     * Save current progress to localStorage
+     */
+    function saveProgress() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            mode: state.mode,
+            gradeBand: state.gradeBand,
+            theta: state.theta,
+            offset: state.offset,
+            totalQ: state.totalQ,
+            step: state.step,
+            streakWrong: state.streakWrong,
+            logs: state.logs,
+            usedIds: state.usedIds
+          })
+        );
+      } catch (e) {
+        console.warn("Could not save progress:", e);
+      }
+    }
+
+    /**
+     * Select the closest difficulty unused question from the built-in bank
+     */
+    function pickBuiltinQuestion(targetAtos, preferredType) {
+      const unused = BUILTIN_BANK.filter((item) => !state.usedIds.includes(item.id));
+      const pool = unused.length > 0 ? unused : BUILTIN_BANK;
+
+      // Prefer matching type if close in difficulty, otherwise pick closest overall
+      const sorted = [...pool].sort((a, b) => {
+        const distA = Math.abs(a.diff - targetAtos) + (a.type === preferredType ? 0 : 0.35);
+        const distB = Math.abs(b.diff - targetAtos) + (b.type === preferredType ? 0 : 0.35);
+        return distA - distB;
+      });
+      return sorted[0];
+    }
+
+    /**
+     * Fetch adaptive question from Gemini API when key is configured
+     */
+    async function fetchAIQuestion(targetAtos, type) {
+      if (!state.apiKey) return null;
+      const k12Rule =
+        state.gradeBand === "k12"
+          ? "For Grade 1-2 learners: keep sentences very short, choices 1-3 words, avoid idioms/sarcasm/complex clauses."
+          : "Match authentic K-12 reading assessment style.";
+
+      const prompt = `Create ONE Star Reading style multiple-choice question.
+Target ATOS: ${targetAtos.toFixed(1)} (0.5 to 11.0). Type: ${type === "vocab" ? "vocabulary in context" : "short passage comprehension"}.
+${k12Rule}
+Avoid repeating: ${state.recentPrompts.slice(-6).join(" | ") || "none"}.
+Return ONLY JSON: {"type":"${type}","diff":${targetAtos.toFixed(1)},"q":"...","choices":["A","B","C","D"],"ans":0,"explain":"한국어 짧은 해설"}`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.65 }
+        })
+      });
+      if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+      const json = await res.json();
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parsed = JSON.parse(rawText);
+      if (!parsed.q || !Array.isArray(parsed.choices) || parsed.choices.length !== 4) {
+        throw new Error("Invalid question schema");
+      }
+      return { ...parsed, id: `ai_${Date.now()}_${state.step}` };
+    }
+
+    /**
+     * Render Start Screen
+     */
+    function renderStart() {
+      stopSpeech();
+      let hasSaved = false;
+      try {
+        hasSaved = Boolean(localStorage.getItem(STORAGE_KEY));
+      } catch (e) {}
+
+      document.getElementById("app").innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="inline-flex items-center px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold tracking-wide">
+            SR 실전형 v2
+          </span>
+          <span class="text-xs text-slate-500">실전(묵독) / 연습(TTS) 분리 · EAP 적응형</span>
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          영어 Star Reading 모의 진단
+        </h1>
+        <p class="mt-2 text-sm text-slate-600 leading-relaxed">
+          <strong class="text-slate-800">실전 측정 모드</strong>는 실제 SR과 동일하게 소리 듣기(TTS)가 꺼진 묵독 상태로 진행됩니다.
+          결과 화면의 문항 리뷰에서는 모드와 관계없이 정답 문장을 들으며 복습할 수 있습니다.
+        </p>
+
+        <div class="mt-6 space-y-4">
+          <!-- Mode & Grade Selectors -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block">
+              <span class="text-xs font-semibold text-slate-600 block mb-1.5">응시 모드</span>
+              <select id="modeSelect" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="exam" ${state.mode === "exam" ? "selected" : ""}>실전 측정 모드 (묵독 · TTS 끔)</option>
+                <option value="practice" ${state.mode === "practice" ? "selected" : ""}>연습 모드 (TTS 듣기 허용)</option>
+              </select>
+            </label>
+
+            <label class="block">
+              <span class="text-xs font-semibold text-slate-600 block mb-1.5">학년 수준</span>
+              <select id="gradeBand" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="k12" ${state.gradeBand === "k12" ? "selected" : ""}>초1·2 저학년 (시작 1.6)</option>
+                <option value="e35" ${state.gradeBand === "e35" ? "selected" : ""}>초3·5 중학년 (시작 3.6)</option>
+                <option value="sec" ${state.gradeBand === "sec" ? "selected" : ""}>중고등/성인 (시작 6.0)</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Question Count & Offset -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block">
+              <span class="text-xs font-semibold text-slate-600 block mb-1.5">문항 수</span>
+              <select id="totalQ" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="34" ${state.totalQ === 34 ? "selected" : ""}>34문항 (SR 표준)</option>
+                <option value="20" ${state.totalQ === 20 ? "selected" : ""}>20문항 (단축)</option>
+                <option value="10" ${state.totalQ === 10 ? "selected" : ""}>10문항 (빠른 미리보기)</option>
+              </select>
+            </label>
+
+            <label class="block">
+              <span class="text-xs font-semibold text-slate-600 block mb-1.5">점수 보정 오프셋 (실제 SR 비교용)</span>
+              <input id="offsetInput" type="number" step="0.1" value="${state.offset}"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </label>
+          </div>
+
+          <!-- Optional Gemini API Key -->
+          <label class="block">
+            <span class="text-xs font-semibold text-slate-600 block mb-1.5">
+              Gemini API Key <span class="font-normal text-slate-400">(선택 · 브라우저 localStorage에만 저장)</span>
+            </span>
+            <input id="apiKeyInput" type="password" value="${state.apiKey}"
+              placeholder="비워두면 내장된 초·중등 16문항 은행으로 즉시 실행됩니다"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </label>
+
+          <!-- Action Buttons -->
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <button onclick="startNew()"
+              class="flex-1 sm:flex-none rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-6 py-3 shadow-sm transition cursor-pointer">
+              새 진단 시작
+            </button>
+            ${
+              hasSaved
+                ? `<button onclick="resumeSaved()"
+                    class="flex-1 sm:flex-none rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm px-5 py-3 transition cursor-pointer">
+                    이어하기
+                  </button>`
+                : ""
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Start a brand new diagnostic session
+     */
+    function startNew() {
+      state.apiKey = document.getElementById("apiKeyInput").value.trim();
+      try {
+        localStorage.setItem(API_KEY_STORAGE, state.apiKey);
+      } catch (e) {}
+
+      state.mode = document.getElementById("modeSelect").value;
+      state.gradeBand = document.getElementById("gradeBand").value;
+      state.totalQ = parseInt(document.getElementById("totalQ").value, 10);
+      state.offset = parseFloat(document.getElementById("offsetInput").value) || 0;
+      state.theta = state.gradeBand === "k12" ? 1.6 : state.gradeBand === "e35" ? 3.6 : 6.0;
+      state.step = 0;
+      state.streakWrong = 0;
+      state.logs = [];
+      state.usedIds = [];
+      state.recentPrompts = [];
+      saveProgress();
+      loadQuestion();
+    }
+
+    /**
+     * Resume a saved diagnostic session from localStorage
+     */
+    function resumeSaved() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (!raw) return startNew();
+        Object.assign(state, raw);
+        state.apiKey = localStorage.getItem(API_KEY_STORAGE) || state.apiKey;
+        if (!Array.isArray(state.usedIds)) state.usedIds = [];
+        loadQuestion();
+      } catch (e) {
+        renderStart();
+      }
+    }
+
+    /**
+     * Load next adaptive question (AI or Built-in Bank) and render Test Screen
+     */
+    async function loadQuestion() {
+      const pct = Math.round((state.step / state.totalQ) * 100);
+      const isPractice = state.mode === "practice";
+      const vocabRatio = state.gradeBand === "k12" ? 0.75 : state.gradeBand === "e35" ? 0.65 : 0.6;
+      const type = Math.random() < vocabRatio ? "vocab" : "comp";
+
+      // Show loading state while fetching AI question (if API key provided)
+      if (state.apiKey) {
+        document.getElementById("app").innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold">
+              문항 ${state.step + 1} / ${state.totalQ}
+            </span>
+            <span class="text-xs text-slate-500">${isPractice ? "연습(TTS)" : "실전(묵독)"} · 추정 ATOS ${(state.theta + state.offset).toFixed(1)}</span>
+          </div>
+          <div class="h-2.5 w-full rounded-full bg-slate-200 overflow-hidden mb-8">
+            <div class="h-full bg-blue-600 transition-all duration-300" style="width:${pct}%"></div>
+          </div>
+          <div class="py-12 text-center text-slate-500 text-sm">
+            맞춤 난이도 문항을 생성하는 중입니다...
+          </div>
+        `;
+      }
+
+      let q = null;
+      let src = "AI";
+      if (state.apiKey) {
+        try {
+          q = await fetchAIQuestion(state.theta, type);
+        } catch (err) {
+          console.warn("AI 문항 생성 실패, 내장 은행 사용:", err);
+        }
+      }
+
+      if (!q) {
+        src = "내장 은행";
+        q = pickBuiltinQuestion(state.theta, type);
+      }
+
+      state.current = { ...q, src };
+      if (q.id) state.usedIds.push(q.id);
+      state.recentPrompts.push(q.q.slice(0, 36));
+      state.startTs = performance.now();
+
+      document.getElementById("app").innerHTML = `
+        <!-- Top Header -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center px-3 py-1 rounded-full bg-blue-50 text-blue-600 text-xs font-bold">
+              문항 ${state.step + 1} / ${state.totalQ}
+            </span>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
+              isPractice ? "bg-indigo-50 text-indigo-600" : "bg-slate-100 text-slate-700"
+            }">
+              ${isPractice ? "연습 모드" : "실전 묵독"}
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            ${
+              isPractice
+                ? `<button onclick="speak(state.current.q)"
+                    class="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition cursor-pointer">
+                    🔊 소리 듣기
+                  </button>`
+                : ""
+            }
+            <button onclick="saveAndExit()"
+              class="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition cursor-pointer">
+              저장 후 나가기
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="h-2.5 w-full rounded-full bg-slate-200 overflow-hidden mb-6">
+          <div class="h-full bg-blue-600 transition-all duration-300" style="width:${pct}%"></div>
+        </div>
+
+        <!-- Question Stem (Large 22px readable text) -->
+        <div class="text-[22px] leading-[1.65] font-medium text-slate-900 whitespace-pre-line mb-6">
+          ${q.q}
+        </div>
+
+        <!-- 4 Full-Width Choice Buttons -->
+        <div class="grid gap-3">
+          ${q.choices
+            .map(
+              (choice, idx) => `
+            <button onclick="submitAns(${idx})"
+              class="choice-btn w-full text-left rounded-xl border border-slate-200 bg-white px-5 py-4 text-[17px] sm:text-[18px] font-medium text-slate-800 cursor-pointer">
+              <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-500 text-xs font-bold mr-3">
+                ${String.fromCharCode(65 + idx)}
+              </span>${choice}
+            </button>
+          `
+            )
+            .join("")}
+        </div>
+
+        <div class="mt-5 flex items-center justify-between text-xs text-slate-400">
+          <span>유형: ${q.type === "vocab" ? "어휘 (Vocabulary)" : "독해 (Comprehension)"}</span>
+          <span>출처: ${src} · 문항 난이도 ATOS ${Number(q.diff).toFixed(1)}</span>
+        </div>
+      `;
+
+      // Auto-read ONLY in practice mode for Grade 1-2
+      if (isPractice && state.gradeBand === "k12") {
+        speak(q.q);
+      }
+    }
+
+    /**
+     * Save state and return to Start Screen
+     */
+    function saveAndExit() {
+      stopSpeech();
+      saveProgress();
+      renderStart();
+    }
+
+    /**
+     * Record answer, update EAP theta with damping, and advance
+     */
+    function submitAns(idx) {
+      stopSpeech();
+      const q = state.current;
+      const rt = Math.round(performance.now() - state.startTs);
+      const correct = idx === q.ans;
+
+      state.logs.push({ q, idx, correct, rt });
+      state.streakWrong = correct ? 0 : state.streakWrong + 1;
+
+      const est = estimateEAP();
+      // Apply damping for 3+ consecutive wrong answers to prevent steep drops for young learners
+      const damping = !correct && state.streakWrong >= 3 ? 0.5 : 1.0;
+      const minFloor = state.gradeBand === "k12" ? 0.5 : 1.0;
+      state.theta = Math.max(
+        minFloor,
+        Math.min(11.0, state.theta + (est.atos - state.theta) * 0.65 * damping)
+      );
+
+      state.step++;
+      saveProgress();
+
+      if (state.step >= state.totalQ) {
+        renderResult();
+      } else {
+        loadQuestion();
+      }
+    }
+
+    /**
+     * Render Result & Review Screen
+     */
+    function renderResult() {
+      stopSpeech();
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+
+      const est = estimateEAP();
+      const atos = Math.max(0.5, Number((est.atos + state.offset).toFixed(1)));
+      const ge = (atos * 0.95).toFixed(1);
+      const lexile = estimateLexile(atos);
+      const okCnt = state.logs.filter((x) => x.correct).length;
+      const fastGuess = state.logs.filter((x) => !x.correct && x.rt < 1200).length;
+      const isExam = state.mode === "exam";
+
+      document.getElementById("app").innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold ${
+            isExam ? "bg-blue-50 text-blue-600" : "bg-indigo-50 text-indigo-600"
+          }">
+            ${isExam ? "실전 측정 완료 (묵독)" : "연습 완료 (TTS 사용)"}
+          </span>
+          <span class="text-xs text-slate-500">정답 ${okCnt}/${state.totalQ} · 찍기 의심 ${fastGuess}건</span>
+        </div>
+
+        <h2 class="text-2xl font-extrabold text-slate-900 mt-2">실전형 SR 추정 결과</h2>
+        <p class="text-sm text-slate-600 mt-1">
+          ${
+            isExam
+              ? "실전 묵독 조건으로 산출된 결과입니다. 1회 단독보다 2~3회 평균을 권장합니다."
+              : "연습 모드는 듣기 보조(TTS)로 인해 실제 SR 점수보다 높게 나올 수 있습니다."
+          }
+        </p>
+
+        <!-- 4 Metric Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 my-6">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="text-xs font-medium text-slate-500">추정 ATOS</div>
+            <div class="text-2xl font-extrabold text-blue-600 mt-1">${atos.toFixed(1)}</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="text-xs font-medium text-slate-500">신뢰구간 (SEM)</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">±${est.sem.toFixed(1)}</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="text-xs font-medium text-slate-500">GE 환산</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1">${ge}</div>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div class="text-xs font-medium text-slate-500">예상 Lexile</div>
+            <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-2">${lexile}</div>
+          </div>
+        </div>
+
+        <button onclick="renderStart()"
+          class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-6 py-3 shadow-sm transition cursor-pointer">
+          처음으로
+        </button>
+
+        <!-- Review Section with TTS available regardless of mode -->
+        <div class="mt-8">
+          <h3 class="text-base font-bold text-slate-900 mb-3">문항 리뷰 (복습용 듣기 지원)</h3>
+          <div class="divide-y divide-slate-200 border-t border-slate-200">
+            ${state.logs
+              .map((l, i) => {
+                const isFastWrong = !l.correct && l.rt < 1200;
+                return `
+                <div class="py-3.5 text-sm">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <div class="flex items-center gap-2">
+                      <span class="font-bold text-slate-800">Q${i + 1}.</span>
+                      <span class="font-bold ${l.correct ? "text-emerald-700" : "text-rose-700"}">
+                        ${l.correct ? "정답" : "오답"}
+                      </span>
+                      <span class="text-xs text-slate-500">(${(l.rt / 1000).toFixed(1)}s · ATOS ${Number(l.q.diff).toFixed(1)})</span>
+                      ${
+                        isFastWrong
+                          ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold">찍기 의심</span>`
+                          : ""
+                      }
+                    </div>
+                    <button onclick="speakAnswer(${i})"
+                      class="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition cursor-pointer">
+                      🔊 정답 문장 듣기
+                    </button>
+                  </div>
+                  <div class="text-slate-800 whitespace-pre-line mb-1">${l.q.q}</div>
+                  <div class="text-slate-600">
+                    <strong class="text-slate-800">정답:</strong> ${l.q.choices[l.q.ans]}
+                    ${l.q.explain ? ` · <span class="text-slate-500">${l.q.explain}</span>` : ""}
+                  </div>
+                </div>
+              `;
+              })
+              .join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Speak the completed answer sentence during review
+     */
+    function speakAnswer(logIndex) {
+      const log = state.logs[logIndex];
+      if (!log) return;
+      const answerText = log.q.choices[log.q.ans];
+      const fullSentence = log.q.q.includes("_____")
+        ? log.q.q.replace("_____", answerText)
+        : `${log.q.q} Answer: ${answerText}`;
+      speak(fullSentence);
+    }
+
+    // Boot application
+    renderStart();
+  </script>
+</body>
+</html>
