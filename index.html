@@ -196,7 +196,7 @@
       </div>
       <div class="row">
         <span id="connStatus" class="status-pill">연결 대기</span>
-        <span id="apiStatus" class="status-pill">API OFF</span>
+        <span id="apiStatus" class="status-pill">AI 실시간 OFF</span>
         <button type="button" id="btnCheckConn">접속 확인</button>
         <button type="button" id="btnOpenApiModal">API 설정</button>
         <button type="button" id="btnOpenHistory">결과 조회 (<span id="historyCount">0</span>)</button>
@@ -229,7 +229,7 @@
         <div class="mode-card">
           <div><span class="badge">심플 버전 · 17문항</span></div>
           <h3>심플 테스트 (절반 분량)</h3>
-          <p>실제 SR과 동일한 적응형 형식으로 <strong>17문항</strong>을 진행합니다. API 실시간 모드가 켜져 있으면 매 문항 새 문제를 생성합니다.</p>
+          <p>실제 SR과 동일한 적응형 형식으로 <strong>17문항</strong>을 진행합니다. AI 실시간 모드가 켜져 있으면 매 문항 새 문제를 1순위로 생성합니다.</p>
           <button type="button" class="primary" id="btnStartSimple">심플 버전 시작 (17문항)</button>
         </div>
         <div class="mode-card">
@@ -324,7 +324,7 @@
       <div class="field">
         <label class="row" style="font-weight:500;">
           <input type="checkbox" id="apiEnabledInput" />
-          <span>매 문항 API로 새 문제 실시간 생성 (실패 시 문제은행 폴백)</span>
+          <span>매 문항 API로 새 문제 1순위 생성 (실패 시 문제은행 폴백)</span>
         </label>
       </div>
 
@@ -423,6 +423,21 @@
       };
     }
 
+    function extractJsonObject(text) {
+      const cleaned = String(text || "")
+        .replace(/^```json\s*/i, "")
+        .replace(/^```\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+      try {
+        return JSON.parse(cleaned);
+      } catch (_) {
+        const match = cleaned.match(/\{[\s\S]*\}/);
+        if (!match) throw new Error("JSON 형식 아님");
+        return JSON.parse(match[0]);
+      }
+    }
+
     async function checkConnection() {
       const file = ($("jsonPath").value || "questions_1000.json").trim().replace(/^\/+/, "");
       if (location.protocol === "file:") {
@@ -437,7 +452,9 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         const rawList = Array.isArray(data) ? data : (data.questions ?? data.items ?? []);
-        const list = rawList.map((item, i) => normalizeQuestion({ ...item, source: "bank" }, i)).filter((q) => q.prompt && q.choices.length >= 2);
+        const list = rawList
+          .map((item, i) => normalizeQuestion({ ...item, source: "bank" }, i))
+          .filter((q) => q.prompt && q.choices.length >= 2);
         if (!list.length) throw new Error("유효한 문항 없음");
         bank = list;
         setConnStatus(`접속 성공 · ${bank.length}문항`, "ok");
@@ -463,7 +480,9 @@
 
     async function generateQuestionViaApi(targetAtos, step, usedPrompts) {
       const cfg = getApiCfg();
-      if (!cfg.enabled || !cfg.apiKey) return null;
+      if (!cfg.enabled) return { question: null, reason: "실시간 OFF" };
+      if (!cfg.apiKey) return { question: null, reason: "API 키 없음" };
+
       const model = (cfg.model || "gemini-2.5-flash").trim();
       const recentList = [...usedPrompts].slice(-6).join(" | ");
       const qType = step % 3 === 0 ? "comprehension" : "vocab";
@@ -475,7 +494,7 @@
         `Return ONLY valid JSON matching this schema: {"type":"${qType}","atos":${targetAtos},"passage":"...","prompt":"...","choices":["A","B","C","D"],"answer":0,"explanation":"한국어 한 줄 해설"}`
       ].join("\n");
 
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+      const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -484,23 +503,42 @@
           generationConfig: { responseMimeType: "application/json", temperature: 0.8 }
         })
       });
-      if (!res.ok) throw new Error(`API HTTP ${res.status}`);
+
+      if (!res.ok) {
+        let errDetail = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.error?.message) errDetail = `${res.status}: ${errJson.error.message}`;
+        } catch (_) {}
+        throw new Error(errDetail);
+      }
+
       const data = await res.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const parsed = JSON.parse(rawText);
+      const parsed = extractJsonObject(rawText);
       const norm = normalizeQuestion({ ...parsed, source: "api" }, step);
-      if (!norm.prompt || norm.choices.length < 2) throw new Error("API 문항 형식 오류");
-      return norm;
+      if (!norm.prompt || norm.choices.length < 2) throw new Error("문항 필드 누락");
+      return { question: norm, reason: "" };
     }
 
     async function fetchNextAdaptiveQuestion(targetAtos, step, usedPrompts) {
-      try {
-        const apiQ = await generateQuestionViaApi(targetAtos, step, usedPrompts);
-        if (apiQ) return apiQ;
-      } catch (err) {
-        console.warn("AI 실시간 생성 실패, 문제은행 폴백 사용:", err);
+      const cfg = getApiCfg();
+      if (cfg.enabled && cfg.apiKey) {
+        try {
+          const { question } = await generateQuestionViaApi(targetAtos, step, usedPrompts);
+          if (question) return { question, fallbackReason: "" };
+        } catch (err) {
+          console.warn("AI 실시간 생성 실패 -> 문제은행 폴백:", err);
+          return {
+            question: pickFallbackQuestion(targetAtos, usedPrompts),
+            fallbackReason: err?.message || "API 오류"
+          };
+        }
       }
-      return pickFallbackQuestion(targetAtos, usedPrompts);
+      return {
+        question: pickFallbackQuestion(targetAtos, usedPrompts),
+        fallbackReason: cfg.enabled ? "API 키 미등록" : ""
+      };
     }
 
     async function startQuiz(totalQuestions, modeLabel) {
@@ -524,25 +562,38 @@
     }
 
     async function loadStepQuestion(step) {
+      const cfg = getApiCfg();
+      const tryApi = Boolean(cfg.enabled && cfg.apiKey);
       quizState.answered = false;
       $("btnNextQuestion").disabled = true;
       $("quizProgressText").textContent = `문항 ${step} / ${quizState.total}`;
-      $("quizAtosBadge").textContent = `목표 난이도 ATOS ${quizState.currentAtos.toFixed(1)}`;
+      $("quizAtosBadge").textContent = tryApi
+        ? `AI 실시간 시도 중 · ATOS ${quizState.currentAtos.toFixed(1)}`
+        : `문제은행 조회 중 · ATOS ${quizState.currentAtos.toFixed(1)}`;
       $("progressFill").style.width = `${((step - 1) / quizState.total) * 100}%`;
       $("quizPassage").classList.add("hidden");
-      $("quizPrompt").textContent = "문제를 준비하는 중입니다...";
+      $("quizPrompt").textContent = tryApi
+        ? "실시간 AI로 새 문제를 생성하는 중입니다..."
+        : "문제은행에서 문항을 불러오는 중입니다...";
       $("quizChoices").innerHTML = "";
       $("quizFeedback").textContent = "";
 
-      const q = await fetchNextAdaptiveQuestion(quizState.currentAtos, step, quizState.usedPrompts);
-      quizState.currentQ = q;
-      quizState.usedPrompts.add(q.prompt);
-      renderQuizQuestion(step);
+      const { question, fallbackReason } = await fetchNextAdaptiveQuestion(
+        quizState.currentAtos,
+        step,
+        quizState.usedPrompts
+      );
+      quizState.currentQ = question;
+      quizState.usedPrompts.add(question.prompt);
+      renderQuizQuestion(step, fallbackReason);
     }
 
-    function renderQuizQuestion(step) {
+    function renderQuizQuestion(step, fallbackReason = "") {
       const q = quizState.currentQ;
-      $("quizAtosBadge").textContent = `ATOS ${q.atos.toFixed(1)} · ${sourceLabel(q.source)}`;
+      const srcText = sourceLabel(q.source);
+      $("quizAtosBadge").textContent = fallbackReason
+        ? `ATOS ${q.atos.toFixed(1)} · ${srcText} (AI 폴백: ${fallbackReason})`
+        : `ATOS ${q.atos.toFixed(1)} · ${srcText}`;
       if (q.passage) {
         $("quizPassage").textContent = q.passage;
         $("quizPassage").classList.remove("hidden");
