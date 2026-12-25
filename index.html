@@ -305,6 +305,7 @@
     </section>
   </div>
 
+  <!-- API 설정 팝업 -->
   <div id="apiModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="apiModalTitle">
     <div class="modal-card">
       <div class="row-between">
@@ -319,7 +320,7 @@
       </div>
       <div class="field">
         <label for="apiModelInput">모델</label>
-        <input type="text" id="apiModelInput" value="gemini-2.5-flash" />
+        <input type="text" id="apiModelInput" value="gemini-3.5-flash-lite" />
       </div>
       <div class="field">
         <label class="row" style="font-weight:500;">
@@ -338,6 +339,7 @@
   <script>
     const HISTORY_KEY = "sr_test_results_v2";
     const API_CFG_KEY = "sr_test_api_cfg_v1";
+    const DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const FALLBACK_QUESTIONS = [
       { id: 1, atos: 2.0, type: "vocab", passage: "", prompt: "The puppy was very _____ after running around the yard all afternoon.", choices: ["exhausted", "shiny", "whisper", "polite"], answer: 0, explanation: "마당을 뛰어논 뒤의 상태이므로 '지친(exhausted)'이 자연스럽습니다.", source: "fallback" },
       { id: 2, atos: 2.3, type: "comprehension", passage: "Leo packed a flashlight, two apples, and his blue notebook before walking to the treehouse.", prompt: "Why did Leo most likely pack a flashlight?", choices: ["To cook dinner", "To see in dim or dark areas", "To carry his apples", "To wash his notebook"], answer: 1, explanation: "손전등은 어두운 곳을 밝히기 위해 챙깁니다.", source: "fallback" },
@@ -379,7 +381,7 @@
     function openApiModal() {
       const cfg = getApiCfg();
       $("apiKeyInput").value = cfg.apiKey || "";
-      $("apiModelInput").value = cfg.model || "gemini-2.5-flash";
+      $("apiModelInput").value = cfg.model || DEFAULT_MODEL;
       $("apiEnabledInput").checked = Boolean(cfg.enabled && cfg.apiKey);
       $("apiModal").classList.remove("hidden");
     }
@@ -483,15 +485,26 @@
       if (!cfg.enabled) return { question: null, reason: "실시간 OFF" };
       if (!cfg.apiKey) return { question: null, reason: "API 키 없음" };
 
-      const cleanModel = (cfg.model || "gemini-2.5-flash").trim().replace(/^models\//i, "");
+      const cleanModel = (cfg.model || DEFAULT_MODEL).trim().replace(/^models\//i, "");
       const cleanKey = cfg.apiKey.trim();
-      const recentList = [...usedPrompts].slice(-6).join(" | ");
-      const qType = step % 3 === 0 ? "comprehension" : "vocab";
+
+      const recentPrompts = [...usedPrompts].slice(-25).join(" || ");
+      const patterns = [
+        "fill-in-the-blank context vocabulary",
+        "short reading comprehension detail",
+        "inference from a 2-sentence story",
+        "synonym/antonym in context"
+      ];
+      const qType = step % 2 === 0 ? "comprehension" : "vocab";
+      const pattern = patterns[(step - 1) % patterns.length];
+      const topics = ["space", "cooking", "sports", "music", "travel", "science", "gardens", "libraries", "oceans", "animals", "art", "weather"];
+      const topic = topics[(step - 1) % topics.length];
 
       const promptText = [
         `Create one original Star Reading (SR) practice multiple-choice question for elementary/middle English learners at ATOS level ${targetAtos}.`,
         `Type: ${qType} (${qType === "comprehension" ? "include a 1-2 sentence passage" : "passage should be empty string"}).`,
-        `Avoid duplicating these recent prompts: ${recentList || "none"}.`,
+        `Style: ${pattern}. Fresh topic: ${topic}. Avoid repeating common templates like 'What does the word huge mean' or 'The elephant is a huge animal'.`,
+        `Do NOT reuse or paraphrase these prior questions: ${recentPrompts || "none"}.`,
         `Return ONLY valid JSON matching this schema: {"type":"${qType}","atos":${targetAtos},"passage":"...","prompt":"...","choices":["A","B","C","D"],"answer":0,"explanation":"한국어 한 줄 해설"}`
       ].join("\n");
 
@@ -506,7 +519,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ parts: [{ text: promptText }] }],
-          generationConfig: { responseMimeType: "application/json", temperature: 0.8 }
+          generationConfig: { responseMimeType: "application/json", temperature: 0.95 }
         })
       });
 
@@ -664,6 +677,65 @@
       await loadStepQuestion(quizState.records.length + 1);
     }
 
+    function handleAbortQuiz() {
+      if (!quizState) {
+        showView("viewHome");
+        return;
+      }
+
+      if (!quizState.records.length) {
+        if (confirm("아직 푼 문항이 없습니다. 기록을 남기지 않고 첫 화면으로 돌아갈까요?")) {
+          quizState = null;
+          showView("viewHome");
+        }
+        return;
+      }
+
+      const savePartial = confirm(
+        `현재 ${quizState.records.length}문항까지 풀었습니다.\n` +
+        `지금까지의 결과를 저장하고 정리 화면으로 이동할까요?\n` +
+        `(취소를 누르면 기록을 남기지 않고 첫 화면으로 갑니다.)`
+      );
+
+      if (!savePartial) {
+        quizState = null;
+        showView("viewHome");
+        return;
+      }
+
+      const total = quizState.records.length;
+      const correct = quizState.records.filter((r) => r.ok).length;
+      const accuracy = total ? ((correct / total) * 100).toFixed(1) : "0.0";
+      const estAtos = quizState.currentAtos.toFixed(1);
+      const finishedAt = new Date().toLocaleString("ko-KR", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+
+      const partialResult = {
+        id: "res_" + Date.now(),
+        student: quizState.student,
+        mode: `${quizState.mode} (중도저장 ${total}/${quizState.total})`,
+        total,
+        correct,
+        accuracy,
+        estAtos,
+        dateText: finishedAt,
+        records: quizState.records
+      };
+
+      const list = getHistory();
+      list.unshift(partialResult);
+      setHistory(list);
+
+      currentResult = partialResult;
+      viewingSavedId = partialResult.id;
+      quizState = null;
+
+      renderResultView(partialResult, true);
+      showView("viewResult");
+    }
+
     function finishQuiz() {
       const total = quizState.records.length;
       const correct = quizState.records.filter((r) => r.ok).length;
@@ -793,13 +865,13 @@
     $("apiModal").addEventListener("click", (e) => { if (e.target === $("apiModal")) closeApiModal(); });
     $("btnSaveApi").addEventListener("click", () => {
       const apiKey = $("apiKeyInput").value.trim();
-      const model = ($("apiModelInput").value || "gemini-2.5-flash").trim().replace(/^models\//i, "");
+      const model = ($("apiModelInput").value || DEFAULT_MODEL).trim().replace(/^models\//i, "");
       const enabled = $("apiEnabledInput").checked && Boolean(apiKey);
       saveApiCfg({ apiKey, model, enabled });
       closeApiModal();
     });
     $("btnClearApi").addEventListener("click", () => {
-      saveApiCfg({ apiKey: "", model: "gemini-2.5-flash", enabled: false });
+      saveApiCfg({ apiKey: "", model: DEFAULT_MODEL, enabled: false });
       $("apiKeyInput").value = "";
       $("apiEnabledInput").checked = false;
     });
@@ -809,9 +881,7 @@
     $("btnStartSimple").addEventListener("click", () => startQuiz(17, "심플 버전"));
     $("btnStartFull").addEventListener("click", () => startQuiz(34, "실제 버전"));
     $("btnNextQuestion").addEventListener("click", handleNextQuestion);
-    $("btnAbortQuiz").addEventListener("click", () => {
-      if (confirm("진행 중인 테스트를 종료하고 첫 화면으로 돌아갈까요?")) showView("viewHome");
-    });
+    $("btnAbortQuiz").addEventListener("click", handleAbortQuiz);
     $("btnSaveResult").addEventListener("click", saveCurrentResult);
     $("btnDeleteCurrent").addEventListener("click", () => { if (viewingSavedId) deleteResultById(viewingSavedId); });
     $("btnGoHomeFromResult").addEventListener("click", () => showView("viewHome"));
