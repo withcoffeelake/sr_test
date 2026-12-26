@@ -228,6 +228,19 @@
         <span id="bankInfo" class="sub"></span>
       </div>
 
+      <div id="resumeBanner" class="card hidden" style="margin-top:14px; background:#eff6ff; border-color:#bfdbfe; padding:16px 18px;">
+        <div class="row-between">
+          <div>
+            <div style="font-weight:700; color:#1e3a8a;">임시 저장된 테스트가 있습니다</div>
+            <div id="resumeBannerDesc" class="sub" style="color:#1e40af; margin-top:2px;"></div>
+          </div>
+          <div class="row">
+            <button type="button" class="danger" id="btnDeleteDraft">임시저장 삭제</button>
+            <button type="button" class="primary" id="btnResumeDraft">다시 풀기</button>
+          </div>
+        </div>
+      </div>
+
       <div class="mode-grid">
         <div class="mode-card">
           <div><span class="badge">심플 버전 · 17문항</span></div>
@@ -252,6 +265,7 @@
         </div>
         <div class="row">
           <span id="quizAtosBadge" class="status-pill">현재 난이도 ATOS 2.0</span>
+          <button type="button" id="btnTempSaveQuiz">임시 저장</button>
           <button type="button" id="btnAbortQuiz">그만두기</button>
         </div>
       </div>
@@ -354,6 +368,7 @@
 
   <script>
     const HISTORY_KEY = "sr_test_results_v2";
+    const DRAFT_KEY = "sr_test_draft_v1";
     const API_CFG_KEY = "sr_test_api_cfg_v1";
     const DEFAULT_MODEL = "gemini-3.5-flash-lite";
     const FALLBACK_QUESTIONS = [
@@ -403,10 +418,88 @@
     }
     function closeApiModal() { $("apiModal").classList.add("hidden"); }
 
+    function getDraft() {
+      try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null"); } catch { return null; }
+    }
+    function saveDraftObj(obj) {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(obj));
+      syncDraftBanner();
+    }
+    function clearDraft() {
+      localStorage.removeItem(DRAFT_KEY);
+      syncDraftBanner();
+    }
+    function syncDraftBanner() {
+      const draft = getDraft();
+      const banner = $("resumeBanner");
+      if (!banner) return;
+      if (draft && draft.total && Array.isArray(draft.records)) {
+        const solved = draft.records.length;
+        $("resumeBannerDesc").textContent = `${draft.student} · ${draft.mode} (${solved} / ${draft.total}문항 완료 · ATOS ${Number(draft.currentAtos || 2.0).toFixed(1)} · ${draft.savedAt || ""})`;
+        banner.classList.remove("hidden");
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+    function saveTempDraft() {
+      if (!quizState) return;
+      const savedAt = new Date().toLocaleString("ko-KR", {
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit"
+      });
+      const draftObj = {
+        mode: quizState.mode,
+        total: quizState.total,
+        student: quizState.student,
+        currentAtos: quizState.currentAtos,
+        usedPrompts: [...quizState.usedPrompts],
+        records: quizState.records,
+        currentQ: quizState.currentQ,
+        answered: quizState.answered,
+        savedAt
+      };
+      saveDraftObj(draftObj);
+      alert("현재 진행 상태가 임시 저장되었습니다.\n첫 화면의 [다시 풀기] 버튼으로 이어서 풀 수 있습니다.");
+      quizState = null;
+      showView("viewHome");
+    }
+    async function resumeDraft() {
+      const draft = getDraft();
+      if (!draft) return;
+      quizState = {
+        mode: draft.mode,
+        total: draft.total,
+        student: draft.student,
+        currentAtos: Number(draft.currentAtos) || 2.0,
+        usedPrompts: new Set(Array.isArray(draft.usedPrompts) ? draft.usedPrompts : []),
+        records: Array.isArray(draft.records) ? draft.records : [],
+        currentQ: draft.currentQ || null,
+        answered: Boolean(draft.answered)
+      };
+      $("quizModeBadge").textContent = `${quizState.mode} · ${quizState.total}문항`;
+      showView("viewQuiz");
+
+      if (quizState.answered && quizState.records.length >= quizState.total) {
+        finishQuiz();
+        return;
+      }
+
+      if (quizState.currentQ && !quizState.answered) {
+        const step = quizState.records.length + 1;
+        $("quizProgressText").textContent = `문항 ${step} / ${quizState.total}`;
+        $("progressFill").style.width = `${((step - 1) / quizState.total) * 100}%`;
+        $("btnNextQuestion").disabled = true;
+        renderQuizQuestion(step, "");
+      } else {
+        await loadStepQuestion(quizState.records.length + 1);
+      }
+    }
+
     function showView(viewId) {
       ["viewHome", "viewQuiz", "viewResult", "viewHistory"].forEach((id) => {
         $(id).classList.toggle("hidden", id !== viewId);
       });
+      if (viewId === "viewHome") syncDraftBanner();
     }
     function setConnStatus(text, type = "") {
       const el = $("connStatus");
@@ -712,6 +805,7 @@
 
     function handleAbortDiscard() {
       closeAbortModal();
+      clearDraft();
       quizState = null;
       showView("viewHome");
     }
@@ -748,6 +842,7 @@
       const list = getHistory();
       list.unshift(partialResult);
       setHistory(list);
+      clearDraft();
 
       quizState = null;
       showView("viewHome");
@@ -778,6 +873,7 @@
         dateText: finishedAt,
         records: quizState.records
       };
+      clearDraft();
       viewingSavedId = null;
       renderResultView(currentResult, false);
       showView("viewResult");
@@ -902,6 +998,11 @@
     $("btnStartSimple").addEventListener("click", () => startQuiz(17, "심플 버전"));
     $("btnStartFull").addEventListener("click", () => startQuiz(34, "실제 버전"));
     $("btnNextQuestion").addEventListener("click", handleNextQuestion);
+    $("btnTempSaveQuiz").addEventListener("click", saveTempDraft);
+    $("btnResumeDraft").addEventListener("click", resumeDraft);
+    $("btnDeleteDraft").addEventListener("click", () => {
+      if (confirm("임시 저장된 테스트를 삭제할까요?")) clearDraft();
+    });
     $("btnAbortQuiz").addEventListener("click", handleAbortQuiz);
     $("btnAbortSave").addEventListener("click", handleAbortSave);
     $("btnAbortDiscard").addEventListener("click", handleAbortDiscard);
@@ -920,6 +1021,7 @@
 
     $("historyCount").textContent = getHistory().length;
     syncApiBadge();
+    syncDraftBanner();
     checkConnection();
   </script>
 </body>
