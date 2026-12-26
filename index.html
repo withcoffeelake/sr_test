@@ -125,6 +125,7 @@
       font-weight: 500;
     }
     .choice:hover:not(:disabled) { border-color: var(--primary); background: #f8fafc; }
+    .choice.selected { border-color: var(--primary); background: #eff6ff; color: #1e3a8a; font-weight: 600; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16); }
     .choice.correct { border-color: var(--ok); background: var(--ok-bg); color: #14532d; font-weight: 600; }
     .choice.wrong { border-color: var(--bad); background: var(--bad-bg); color: #7f1d1d; }
     .progress-bar {
@@ -452,6 +453,8 @@
         total: quizState.total,
         student: quizState.student,
         currentAtos: quizState.currentAtos,
+        theta: quizState.theta ?? quizState.currentAtos,
+        selectedChoice: quizState.selectedChoice ?? null,
         usedPrompts: [...quizState.usedPrompts],
         records: quizState.records,
         currentQ: quizState.currentQ,
@@ -471,6 +474,8 @@
         total: draft.total,
         student: draft.student,
         currentAtos: Number(draft.currentAtos) || 2.0,
+        theta: Number(draft.theta ?? draft.currentAtos) || 2.0,
+        selectedChoice: draft.selectedChoice ?? null,
         usedPrompts: new Set(Array.isArray(draft.usedPrompts) ? draft.usedPrompts : []),
         records: Array.isArray(draft.records) ? draft.records : [],
         currentQ: draft.currentQ || null,
@@ -610,15 +615,17 @@
       const topic = topics[(step - 1) % topics.length];
 
       const promptText = [
-        `Create one original Star Reading (SR) practice multiple-choice question for elementary/middle English learners at ATOS level ${targetAtos}.`,
-        `Type: ${qType} (${qType === "comprehension" ? "include a 1-2 sentence passage" : "passage should be empty string"}).`,
-        `Style: ${pattern}. Fresh topic: ${topic}. Avoid repeating common templates like 'What does the word huge mean' or 'The elephant is a huge animal'.`,
+        `Create one calibrated, realistic Star Reading (SR) multiple-choice question at ATOS level ${targetAtos.toFixed(1)} (strictly matching real Renaissance Star Reading difficulty, NOT inflated).`,
+        `Type: ${qType} (${qType === "comprehension" ? "include a 2-3 sentence academic/narrative passage with subtle detail or inference" : "passage should be empty string; use authentic context vocabulary-in-context"}).`,
+        `Style: ${pattern}. Topic: ${topic}.`,
+        `Discrimination rules: Make all 3 distractors plausible near-misses from the same part of speech and semantic domain (avoid obvious giveaways or overly simple elementary definitions).`,
+        `Avoid repeating common templates like 'What does the word huge mean' or 'The elephant is a huge animal'.`,
         `Do NOT reuse or paraphrase these prior questions: ${recentPrompts || "none"}.`,
-        `Return ONLY valid JSON matching this schema: {"type":"${qType}","atos":${targetAtos},"passage":"...","prompt":"...","choices":["A","B","C","D"],"answer":0,"explanation":"한국어 한 줄 해설"}`
+        `Return ONLY valid JSON matching this schema: {"type":"${qType}","atos":${targetAtos.toFixed(1)},"passage":"...","prompt":"...","choices":["A","B","C","D"],"answer":0,"explanation":"한국어 한 줄 해설"}`
       ].join("\n");
 
       const url =
-        "https://generativelanguage.googleapis.com/v1beta/models/" +
+        "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
         encodeURIComponent(cleanModel) +
         ":generateContent?key=" +
         encodeURIComponent(cleanKey);
@@ -673,11 +680,14 @@
       if (!bank.length) bank = [...FALLBACK_QUESTIONS];
       const startAtos = Number($("startGrade").value) || 2.0;
 
+      const calibratedStart = Math.max(1.2, Math.min(7.5, Number((startAtos - 0.2).toFixed(1))));
       quizState = {
         mode: modeLabel,
         total: totalQuestions,
         student: ($("studentName").value || "이름 미입력").trim(),
-        currentAtos: startAtos,
+        currentAtos: calibratedStart,
+        theta: calibratedStart,
+        selectedChoice: null,
         usedPrompts: new Set(),
         records: [],
         currentQ: null,
@@ -712,6 +722,7 @@
         quizState.usedPrompts
       );
       quizState.currentQ = question;
+      quizState.selectedChoice = null;
       quizState.usedPrompts.add(question.prompt);
       renderQuizQuestion(step, fallbackReason);
     }
@@ -729,14 +740,18 @@
         $("quizPassage").classList.add("hidden");
       }
       $("quizPrompt").textContent = q.prompt;
-      $("btnNextQuestion").textContent = step === quizState.total ? "결과 보기" : "다음 문항";
+      $("btnNextQuestion").textContent = step === quizState.total ? "제출 및 결과 보기" : "다음 문항";
+      $("btnNextQuestion").disabled = quizState.selectedChoice === null || quizState.selectedChoice === undefined;
+      $("quizFeedback").textContent = quizState.selectedChoice !== null && quizState.selectedChoice !== undefined
+        ? `선택됨: ${String.fromCharCode(65 + quizState.selectedChoice)} (다음 문항을 누르면 확정됩니다)`
+        : "보기를 선택한 뒤 [다음 문항]을 누르면 확정됩니다.";
 
       const box = $("quizChoices");
       box.innerHTML = "";
       q.choices.forEach((choice, i) => {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "choice";
+        btn.className = "choice" + (quizState.selectedChoice === i ? " selected" : "");
         btn.textContent = `${String.fromCharCode(65 + i)}. ${choice}`;
         btn.addEventListener("click", () => handleSelectChoice(i));
         box.appendChild(btn);
@@ -744,41 +759,63 @@
     }
 
     function handleSelectChoice(i) {
-      if (quizState.answered) return;
-      quizState.answered = true;
+      if (!quizState) return;
+      quizState.selectedChoice = i;
       $("btnNextQuestion").disabled = false;
-
-      const q = quizState.currentQ;
-      const ok = i === q.answer;
+      $("quizFeedback").textContent = `선택됨: ${String.fromCharCode(65 + i)} (다른 보기로 변경 가능 · 다음 문항에서 확정)`;
 
       [...$("quizChoices").querySelectorAll(".choice")].forEach((b, bi) => {
-        b.disabled = true;
-        if (bi === q.answer) b.classList.add("correct");
-        else if (bi === i) b.classList.add("wrong");
+        b.classList.toggle("selected", bi === i);
       });
+    }
 
-      $("quizFeedback").innerHTML = ok
-        ? `<span class="ok-text">정답!</span> ${q.explanation || ""}`
-        : `<span class="bad-text">오답.</span> ${q.explanation || ""}`;
+    function computeEstimatedAtos(records, fallbackTheta) {
+      if (!records || !records.length) return Number(fallbackTheta || 2.0).toFixed(1);
+      let weightedSum = 0;
+      let weightTotal = 0;
+      records.forEach((r, idx) => {
+        const posWeight = 0.7 + (idx / Math.max(1, records.length)) * 0.8;
+        const itemAbility = r.ok ? r.atos : Math.max(1.0, r.atos - 0.55);
+        weightedSum += itemAbility * posWeight;
+        weightTotal += posWeight;
+      });
+      const avgAbility = weightedSum / Math.max(1, weightTotal);
+      const blended = avgAbility * 0.65 + Number(fallbackTheta || avgAbility) * 0.35;
+      const calibrated = Math.max(1.0, Math.min(8.5, blended - 0.15));
+      return calibrated.toFixed(1);
+    }
+
+    function commitCurrentAnswer() {
+      const q = quizState.currentQ;
+      const picked = quizState.selectedChoice;
+      const ok = picked === q.answer;
+      const stepIdx = quizState.records.length;
+
+      const pExpected = 1 / (1 + Math.exp(-(quizState.theta - q.atos) * 1.15));
+      const baseStep = Math.max(0.18, 0.55 * Math.pow(0.92, stepIdx));
+      const delta = (ok ? (1 - pExpected) : -pExpected) * baseStep * 1.35;
+
+      quizState.theta = Math.max(1.0, Math.min(8.5, quizState.theta + delta));
+      quizState.currentAtos = Number(quizState.theta.toFixed(1));
 
       quizState.records.push({
         prompt: q.prompt,
         passage: q.passage,
         choices: q.choices,
-        picked: i,
+        picked,
         answer: q.answer,
         ok,
         atos: q.atos,
         source: q.source,
         explanation: q.explanation
       });
-
-      const nextAtos = quizState.currentAtos + (ok ? 0.3 : -0.3);
-      quizState.currentAtos = Math.max(1.0, Math.min(8.0, Number(nextAtos.toFixed(1))));
+      quizState.selectedChoice = null;
+      quizState.answered = true;
     }
 
     async function handleNextQuestion() {
-      if (!quizState.answered) return;
+      if (!quizState || quizState.selectedChoice === null || quizState.selectedChoice === undefined) return;
+      commitCurrentAnswer();
       if (quizState.records.length >= quizState.total) {
         finishQuiz();
         return;
@@ -821,7 +858,7 @@
       const total = quizState.records.length;
       const correct = quizState.records.filter((r) => r.ok).length;
       const accuracy = total ? ((correct / total) * 100).toFixed(1) : "0.0";
-      const estAtos = quizState.currentAtos.toFixed(1);
+      const estAtos = computeEstimatedAtos(quizState.records, quizState.currentAtos);
       const finishedAt = new Date().toLocaleString("ko-KR", {
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit"
@@ -856,7 +893,7 @@
       const total = quizState.records.length;
       const correct = quizState.records.filter((r) => r.ok).length;
       const accuracy = total ? ((correct / total) * 100).toFixed(1) : "0.0";
-      const estAtos = quizState.currentAtos.toFixed(1);
+      const estAtos = computeEstimatedAtos(quizState.records, quizState.currentAtos);
       const finishedAt = new Date().toLocaleString("ko-KR", {
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit"
