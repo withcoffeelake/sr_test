@@ -189,6 +189,12 @@
 
     .abort-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
     .abort-actions button { width: 100%; padding: 11px 14px; }
+    .reinforce-section { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; }
+    .reinforce-section h4 { margin: 0 0 8px; font-size: 0.94rem; }
+    .vocab-row { padding: 7px 0; border-top: 1px dashed var(--border); font-size: 0.88rem; }
+    .vocab-row:first-of-type { border-top: none; padding-top: 0; }
+    .grammar-item { padding: 8px 0; border-top: 1px dashed var(--border); font-size: 0.88rem; }
+    .grammar-item:first-of-type { border-top: none; padding-top: 0; }
   </style>
 </head>
 <body>
@@ -364,6 +370,20 @@
         <button type="button" class="danger" id="btnAbortDiscard">네 (결과 미저장)</button>
         <button type="button" id="btnAbortCancel">아니오</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 문항 보강(단어·문법) 팝업 -->
+  <div id="reinforceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reinforceModalTitle">
+    <div class="modal-card" style="max-width: 620px; max-height: 86vh; overflow-y: auto;">
+      <div class="row-between">
+        <div>
+          <h3 id="reinforceModalTitle" style="margin:0;">문항 보강 (단어 · 문법 정리)</h3>
+          <div id="reinforceSub" class="sub"></div>
+        </div>
+        <button type="button" id="btnCloseReinforceModal">닫기</button>
+      </div>
+      <div id="reinforceBody" style="margin-top: 10px;"></div>
     </div>
   </div>
 
@@ -615,17 +635,17 @@
       const topic = topics[(step - 1) % topics.length];
 
       const promptText = [
-        `Create one calibrated, realistic Star Reading (SR) multiple-choice question at ATOS level ${targetAtos.toFixed(1)} (strictly matching real Renaissance Star Reading difficulty, NOT inflated).`,
-        `Type: ${qType} (${qType === "comprehension" ? "include a 2-3 sentence academic/narrative passage with subtle detail or inference" : "passage should be empty string; use authentic context vocabulary-in-context"}).`,
+        `Create one rigorous, realistic Renaissance Star Reading (SR) multiple-choice question calibrated AT OR ABOVE ATOS ${targetAtos.toFixed(1)} (avoid easy/inflated items; match native/advanced school reading demands).`,
+        `Type: ${qType} (${qType === "comprehension" ? "include a 3-4 sentence dense passage with nuance, contrast, and inference" : "passage should be empty string; use nuanced context vocabulary-in-context with subtle register cues"}).`,
         `Style: ${pattern}. Topic: ${topic}.`,
-        `Discrimination rules: Make all 3 distractors plausible near-misses from the same part of speech and semantic domain (avoid obvious giveaways or overly simple elementary definitions).`,
+        `Discrimination rules: All 3 distractors must be tightly matched near-synonyms, collocations, or plausible misreadings from the same part of speech and semantic domain (no obvious giveaways or simplistic definitions).`,
         `Avoid repeating common templates like 'What does the word huge mean' or 'The elephant is a huge animal'.`,
         `Do NOT reuse or paraphrase these prior questions: ${recentPrompts || "none"}.`,
         `Return ONLY valid JSON matching this schema: {"type":"${qType}","atos":${targetAtos.toFixed(1)},"passage":"...","prompt":"...","choices":["A","B","C","D"],"answer":0,"explanation":"한국어 한 줄 해설"}`
       ].join("\n");
 
       const url =
-        "[https://generativelanguage.googleapis.com/v1beta/models/](https://generativelanguage.googleapis.com/v1beta/models/)" +
+        "https://generativelanguage.googleapis.com/v1beta/models/" +
         encodeURIComponent(cleanModel) +
         ":generateContent?key=" +
         encodeURIComponent(cleanKey);
@@ -680,7 +700,7 @@
       if (!bank.length) bank = [...FALLBACK_QUESTIONS];
       const startAtos = Number($("startGrade").value) || 2.0;
 
-      const calibratedStart = Math.max(1.2, Math.min(7.5, Number((startAtos - 0.2).toFixed(1))));
+      const calibratedStart = Math.max(1.5, Math.min(7.8, Number((startAtos + 0.1).toFixed(1))));
       quizState = {
         mode: modeLabel,
         total: totalQuestions,
@@ -781,7 +801,7 @@
       });
       const avgAbility = weightedSum / Math.max(1, weightTotal);
       const blended = avgAbility * 0.65 + Number(fallbackTheta || avgAbility) * 0.35;
-      const calibrated = Math.max(1.0, Math.min(8.5, blended - 0.15));
+      const calibrated = Math.max(1.0, Math.min(8.5, blended - 0.25));
       return calibrated.toFixed(1);
     }
 
@@ -791,9 +811,9 @@
       const ok = picked === q.answer;
       const stepIdx = quizState.records.length;
 
-      const pExpected = 1 / (1 + Math.exp(-(quizState.theta - q.atos) * 1.15));
-      const baseStep = Math.max(0.18, 0.55 * Math.pow(0.92, stepIdx));
-      const delta = (ok ? (1 - pExpected) : -pExpected) * baseStep * 1.35;
+      const pExpected = 1 / (1 + Math.exp(-(quizState.theta - q.atos) * 1.25));
+      const baseStep = Math.max(0.20, 0.60 * Math.pow(0.92, stepIdx));
+      const delta = (ok ? (1 - pExpected) : -pExpected * 1.15) * baseStep * 1.4;
 
       quizState.theta = Math.max(1.0, Math.min(8.5, quizState.theta + delta));
       quizState.currentAtos = Number(quizState.theta.toFixed(1));
@@ -933,12 +953,178 @@
         const div = document.createElement("div");
         div.className = "review-item";
         div.innerHTML = `
-          <div><strong>Q${i + 1}.</strong> ${r.prompt} <span class="${r.ok ? "ok-text" : "bad-text"}">[${r.ok ? "정답" : "오답"}]</span></div>
-          <div class="sub">내 선택: ${r.choices[r.picked] ?? "-"} / 정답: ${r.choices[r.answer]} · ATOS ${r.atos} · ${sourceLabel(r.source)}</div>
-          ${r.explanation ? `<div class="sub">${r.explanation}</div>` : ""}
+          <div class="row-between">
+            <div><strong>Q${i + 1}.</strong> ${escapeHtml(r.prompt)} <span class="${r.ok ? "ok-text" : "bad-text"}">[${r.ok ? "정답" : "오답"}]</span></div>
+            <button type="button" data-reinforce="${i}">보강</button>
+          </div>
+          <div class="sub">내 선택: ${escapeHtml(r.choices[r.picked] ?? "-")} / 정답: ${escapeHtml(r.choices[r.answer] ?? "-")} · ATOS ${r.atos} · ${sourceLabel(r.source)}</div>
+          ${r.explanation ? `<div class="sub">${escapeHtml(r.explanation)}</div>` : ""}
         `;
+        div.querySelector(`[data-reinforce="${i}"]`).addEventListener("click", () => openReinforceModal(i, r));
         list.appendChild(div);
       });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    const MINI_GLOSSARY = {
+      exhausted: "지친, 기진맥진한 (형용사)",
+      shiny: "반짝이는, 윤이 나는 (형용사)",
+      whisper: "속삭이다, 속삭임 (동사/명사)",
+      polite: "예의 바른 (형용사)",
+      gentle: "부드러운, 온화한 (형용사)",
+      lingered: "서성이며 오래 머물렀다 (동사 과거형)",
+      although: "비록 ~일지라도 (접속사)",
+      because: "~이기 때문에 (접속사)",
+      likely: "아마 ~할 것 같은 (형용사/부사)",
+      silence: "정적, 침묵 (명사)",
+      crowded: "붐비는, 혼잡한 (형용사)",
+      ancient: "고대의, 아주 오래된 (형용사)",
+      subtle: "미묘한, 파악하기 어려운 (형용사)",
+      inference: "추론, 추측 (명사)"
+    };
+
+    function extractTokens(text) {
+      const stop = new Set(["the","a","an","and","or","but","in","on","at","to","for","of","with","by","from","is","are","was","were","be","been","being","have","has","had","do","does","did","will","would","could","should","may","might","can","this","that","these","those","it","its","they","them","their","he","she","his","her","we","our","you","your","what","which","who","why","how","when","where","not","no","as","if","into","out","up","down","about","after","before","over","under","all","some","any","most","more","less","very","just","also","than","then"]);
+      const raw = String(text || "").toLowerCase().match(/[a-z'-]{3,}/g) || [];
+      const uniq = [];
+      const seen = new Set();
+      for (const w of raw) {
+        const clean = w.replace(/^'+|'+$/g, "");
+        if (clean.length < 3 || stop.has(clean) || seen.has(clean)) continue;
+        seen.add(clean);
+        uniq.push(clean);
+      }
+      return uniq.slice(0, 12);
+    }
+
+    function buildLocalGrammarNotes(r) {
+      const notes = [];
+      const full = `${r.passage || ""} ${r.prompt || ""}`;
+      if (/\b(although|though|even though)\b/i.test(full)) {
+        notes.push({ rule: "양보 접속사 (although / though)", desc: "앞뒤 절의 대조·반전을 나타냅니다. (예: Although A, B → A에도 불구하고 B하다)" });
+      }
+      if (/\b(because|since|as)\b/i.test(full)) {
+        notes.push({ rule: "이유 접속사 (because / as)", desc: "원인·근거를 설명하는 절을 이끕니다." });
+      }
+      if (/\b(who|which|that|whose|whom)\b/i.test(full)) {
+        notes.push({ rule: "관계사절", desc: "앞선 명사(선행사)를 수식해 구체적인 정보를 덧붙입니다." });
+      }
+      if (/\b(was|were)\s+\w+ing\b/i.test(full)) {
+        notes.push({ rule: "과거진행형 (was/were + -ing)", desc: "과거 특정 시점에 진행 중이던 동작이나 배경 상황을 나타냅니다." });
+      }
+      if (/\b(had|has|have)\s+\w+(ed|en)\b/i.test(full)) {
+        notes.push({ rule: "완료 시제 (have/has/had + p.p.)", desc: "경험·완료·이전 시점까지의 영향 관계를 표현합니다." });
+      }
+      if (/_{2,}|blank|fill/i.test(r.prompt || "")) {
+        notes.push({ rule: "문맥 어휘 추론 (Context Clues)", desc: "빈칸 앞뒤의 수식어·대조 표현을 보고 품사와 의미 범위를 먼저 좁혀야 합니다." });
+      }
+      if (!notes.length) {
+        notes.push({ rule: "문장 구조 파악", desc: "주어·동사 핵을 먼저 찾은 뒤 수식어구(전치사구·부사절)를 분리해 읽으면 정확도가 높아집니다." });
+      }
+      return notes;
+    }
+
+    function renderReinforceContent(r, aiData = null) {
+      const body = $("reinforceBody");
+      const answerChoice = r.choices?.[r.answer] ?? "-";
+      const pickedChoice = r.choices?.[r.picked] ?? "-";
+
+      let html = `
+        <div class="reinforce-section">
+          <h4>문항 요약</h4>
+          <div style="font-size:0.9rem;"><strong>문제:</strong> ${escapeHtml(r.prompt)}</div>
+          ${r.passage ? `<div class="sub" style="margin-top:6px;"><strong>지문:</strong> ${escapeHtml(r.passage)}</div>` : ""}
+          <div class="sub" style="margin-top:6px;">내 선택: <strong>${escapeHtml(pickedChoice)}</strong> · 정답: <strong>${escapeHtml(answerChoice)}</strong></div>
+          ${r.explanation ? `<div class="sub" style="margin-top:4px;">해설: ${escapeHtml(r.explanation)}</div>` : ""}
+        </div>
+      `;
+
+      // 1. 답의 단어 + 문제/보기 단어 설명
+      html += `<div class="reinforce-section"><h4>단어 정리 (정답 보기 · 선택지 · 문제 핵심 단어)</h4>`;
+      if (aiData && Array.isArray(aiData.words) && aiData.words.length) {
+        aiData.words.forEach((w) => {
+          html += `<div class="vocab-row"><strong>${escapeHtml(w.word)}</strong> ${w.pos ? `<span class="badge">${escapeHtml(w.pos)}</span>` : ""} — ${escapeHtml(w.meaning || "")}${w.note ? ` <span class="sub">(${escapeHtml(w.note)})</span>` : ""}</div>`;
+        });
+      } else {
+        const choiceWords = (r.choices || []).map((c, idx) => {
+          const mark = idx === r.answer ? " [정답]" : (idx === r.picked ? " [내 선택]" : "");
+          const gloss = MINI_GLOSSARY[String(c).toLowerCase()] || "";
+          return `<div class="vocab-row"><strong>${escapeHtml(c)}${mark}</strong>${gloss ? ` — ${escapeHtml(gloss)}` : ""}</div>`;
+        }).join("");
+        const qTokens = extractTokens(`${r.passage || ""} ${r.prompt || ""}`).map((t) => {
+          const gloss = MINI_GLOSSARY[t] || "문맥 확인 필요 어휘";
+          return `<div class="vocab-row"><strong>${escapeHtml(t)}</strong> — ${escapeHtml(gloss)}</div>`;
+        }).join("");
+        html += choiceWords + qTokens;
+      }
+      html += `</div>`;
+
+      // 2. 간단한 문법 정리
+      html += `<div class="reinforce-section"><h4>간단 문법 포인트</h4>`;
+      const grammarList = (aiData && Array.isArray(aiData.grammar) && aiData.grammar.length)
+        ? aiData.grammar
+        : buildLocalGrammarNotes(r);
+      grammarList.forEach((g) => {
+        html += `<div class="grammar-item"><div><strong>${escapeHtml(g.rule || g.title || "문법 포인트")}</strong></div><div class="sub">${escapeHtml(g.desc || g.explanation || "")}</div></div>`;
+      });
+      html += `</div>`;
+
+      body.innerHTML = html;
+    }
+
+    async function openReinforceModal(idx, r) {
+      $("reinforceModalTitle").textContent = `Q${idx + 1} 보강 (단어 · 문법 정리)`;
+      $("reinforceSub").textContent = `ATOS ${r.atos} · ${sourceLabel(r.source)}`;
+      renderReinforceContent(r, null);
+      $("reinforceModal").classList.remove("hidden");
+
+      const cfg = getApiCfg();
+      if (!cfg.enabled || !cfg.apiKey) return;
+
+      const loadingNote = document.createElement("div");
+      loadingNote.className = "sub";
+      loadingNote.style.marginTop = "8px";
+      loadingNote.textContent = "AI로 문제·보기 단어 뜻과 문법 설명을 상세 분석 중...";
+      $("reinforceBody").prepend(loadingNote);
+
+      try {
+        const cleanModel = (cfg.model || DEFAULT_MODEL).trim().replace(/^models\//i, "");
+        const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(cleanModel) + ":generateContent?key=" + encodeURIComponent(cfg.apiKey.trim());
+        const prompt = [
+          "Analyze this English Star Reading (SR) question for a Korean student.",
+          `Passage: ${r.passage || "(none)"}`,
+          `Prompt: ${r.prompt}`,
+          `Choices: ${JSON.stringify(r.choices || [])}`,
+          `Correct answer: ${(r.choices || [])[r.answer] || ""}`,
+          "Return ONLY valid JSON: {"words":[{"word":"...","pos":"...","meaning":"한국어 뜻","note":"문맥/뉘앙스 한 줄"}],"grammar":[{"rule":"문법명","desc":"한국어 간단 설명"}]}",
+          "Include the answer word, key distractors, and important words from the prompt/passage (up to 8 words), plus 2-3 concise grammar points."
+        ].join("\n");
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.4 } })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const parsed = extractJsonObject(rawText);
+        if (parsed && (Array.isArray(parsed.words) || Array.isArray(parsed.grammar))) {
+          renderReinforceContent(r, parsed);
+        }
+      } catch (_) {
+        // Keep local fallback cleanly
+      }
+    }
+
+    function closeReinforceModal() {
+      $("reinforceModal").classList.add("hidden");
     }
 
     function getHistory() {
@@ -1056,6 +1242,8 @@
       renderHistoryList();
     });
 
+    $("btnCloseReinforceModal").addEventListener("click", closeReinforceModal);
+    $("reinforceModal").addEventListener("click", (e) => { if (e.target === $("reinforceModal")) closeReinforceModal(); });
     $("historyCount").textContent = getHistory().length;
     syncApiBadge();
     syncDraftBanner();
