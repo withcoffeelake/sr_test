@@ -1151,9 +1151,15 @@ Choices: ${JSON.stringify(choices)}`;
       let html = `
         <div class="reinforce-section">
           <h4>문항 요약</h4>
-          <div style="font-size:0.9rem;"><strong>문제:</strong> ${escapeHtml(r.prompt)}</div>
-          ${r.passage ? `<div class="sub" style="margin-top:6px;"><strong>지문:</strong> ${escapeHtml(r.passage)}</div>` : ""}
-          <div class="sub" style="margin-top:6px;">내 선택: <strong>${escapeHtml(pickedDisplay)}</strong> · 정답: <strong>${escapeHtml(answerDisplay)}</strong></div>
+          <div style="font-size:0.9rem;">
+            <strong>문제:</strong> ${escapeHtml(r.prompt)}
+            <button type="button" class="tts-btn" data-tts="${escapeHtml(r.prompt)}" title="문제 듣기">🔊</button>
+          </div>
+          ${r.passage ? `<div class="sub" style="margin-top:6px;"><strong>지문:</strong> ${escapeHtml(r.passage)} <button type="button" class="tts-btn" data-tts="${escapeHtml(r.passage)}" title="지문 듣기">🔊</button></div>` : ""}
+          <div class="sub" style="margin-top:6px;">
+            내 선택: <strong>${escapeHtml(pickedDisplay)}</strong><button type="button" class="tts-btn" data-tts="${escapeHtml(pickedChoice)}" title="발음 듣기">🔊</button>
+            · 정답: <strong>${escapeHtml(answerDisplay)}</strong><button type="button" class="tts-btn" data-tts="${escapeHtml(answerChoice)}" title="발음 듣기">🔊</button>
+          </div>
           ${r.explanation ? `<div class="sub" style="margin-top:4px;">해설: ${escapeHtml(r.explanation)}</div>` : ""}
         </div>
       `;
@@ -1163,7 +1169,7 @@ Choices: ${JSON.stringify(choices)}`;
       if (aiData && Array.isArray(aiData.words) && aiData.words.length) {
         aiData.words.forEach((w) => {
           const meanPart = w.meaning ? `(${escapeHtml(w.meaning)})` : "";
-          html += `<div class="vocab-row"><strong>${escapeHtml(w.word)}${meanPart}</strong> ${w.pos ? `<span class="badge">${escapeHtml(w.pos)}</span>` : ""}${w.note ? ` <span class="sub">— ${escapeHtml(w.note)}</span>` : ""}</div>`;
+          html += `<div class="vocab-row"><strong>${escapeHtml(w.word)}${meanPart}</strong><button type="button" class="tts-btn" data-tts="${escapeHtml(w.word)}" title="발음 듣기">🔊</button> ${w.pos ? `<span class="badge">${escapeHtml(w.pos)}</span>` : ""}${w.note ? ` <span class="sub">— ${escapeHtml(w.note)}</span>` : ""}</div>`;
         });
       } else {
         const choiceWords = (r.choices || []).map((c, idx) => {
@@ -1172,11 +1178,11 @@ Choices: ${JSON.stringify(choices)}`;
             ? r.choiceMeanings[idx]
             : (MINI_GLOSSARY[String(c).toLowerCase()] || "");
           const meanPart = gloss ? `(${escapeHtml(gloss)})` : "";
-          return `<div class="vocab-row"><strong>${escapeHtml(c)}${meanPart}${mark}</strong></div>`;
+          return `<div class="vocab-row"><strong>${escapeHtml(c)}${meanPart}${mark}</strong><button type="button" class="tts-btn" data-tts="${escapeHtml(c)}" title="발음 듣기">🔊</button></div>`;
         }).join("");
         const qTokens = extractTokens(`${r.passage || ""} ${r.prompt || ""}`).map((t) => {
           const gloss = MINI_GLOSSARY[t] || "문맥 확인 필요 어휘";
-          return `<div class="vocab-row"><strong>${escapeHtml(t)}(${escapeHtml(gloss)})</strong></div>`;
+          return `<div class="vocab-row"><strong>${escapeHtml(t)}(${escapeHtml(gloss)})</strong><button type="button" class="tts-btn" data-tts="${escapeHtml(t)}" title="발음 듣기">🔊</button></div>`;
         }).join("");
         html += choiceWords + qTokens;
       }
@@ -1193,6 +1199,12 @@ Choices: ${JSON.stringify(choices)}`;
       html += `</div>`;
 
       body.innerHTML = html;
+      body.querySelectorAll("[data-tts]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          speakEnglish(btn.getAttribute("data-tts") || "");
+        });
+      });
     }
 
     async function openReinforceModal(idx, r) {
