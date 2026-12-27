@@ -1103,7 +1103,7 @@
           `Prompt: ${r.prompt}`,
           `Choices: ${JSON.stringify(r.choices || [])}`,
           `Correct answer: ${(r.choices || [])[r.answer] || ""}`,
-          "Return ONLY valid JSON: {"words":[{"word":"...","pos":"...","meaning":"한국어 뜻","note":"문맥/뉘앙스 한 줄"}],"grammar":[{"rule":"문법명","desc":"한국어 간단 설명"}]}",
+          'Return ONLY valid JSON: {"words":[{"word":"...","pos":"...","meaning":"한국어 뜻","note":"문맥/뉘앙스 한 줄"}],"grammar":[{"rule":"문법명","desc":"한국어 간단 설명"}]}',
           "Include the answer word, key distractors, and important words from the prompt/passage (up to 8 words), plus 2-3 concise grammar points."
         ].join("\n");
         const res = await fetch(url, {
@@ -1171,12 +1171,12 @@
         row.className = "history-item";
         row.innerHTML = `
           <div>
-            <div><strong>${item.student}</strong> · <span class="badge">${item.mode}</span></div>
-            <div class="sub">${item.dateText} · ${item.correct}/${item.total} (${item.accuracy}%) · 추정 ATOS ${item.estAtos}</div>
+            <div><strong>${escapeHtml(item.student)}</strong> · <span class="badge">${escapeHtml(item.mode)}</span></div>
+            <div class="sub">${escapeHtml(item.dateText)} · ${item.correct}/${item.total} (${item.accuracy}%) · 추정 ATOS ${escapeHtml(item.estAtos)}</div>
           </div>
           <div class="row">
-            <button type="button" data-open="${item.id}">세부 보기</button>
-            <button type="button" class="danger" data-del="${item.id}">삭제</button>
+            <button type="button" data-open="${escapeHtml(item.id)}">세부 보기</button>
+            <button type="button" class="danger" data-del="${escapeHtml(item.id)}">삭제</button>
           </div>
         `;
         row.querySelector(`[data-open="${item.id}"]`).addEventListener("click", (e) => {
