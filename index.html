@@ -317,7 +317,9 @@
       </div>
       <div class="row">
         <span id="connStatus" class="status-pill">연결 대기</span>
+        <span id="syncStatus" class="status-pill">동기화 대기</span>
         <span id="apiStatus" class="status-pill">AI 실시간 OFF</span>
+        <button type="button" id="btnOpenSyncModal">동기화 코드</button>
         <button type="button" id="btnCheckConn">접속 확인</button>
         <button type="button" id="btnOpenApiModal">API 설정</button>
         <button type="button" id="btnOpenHistory">결과 조회 (<span id="historyCount">0</span>)</button>
@@ -450,6 +452,28 @@
       </div>
       <div id="historyList" style="margin-top:12px;"></div>
     </section>
+  </div>
+
+
+  <!-- 가족/기기 동기화 코드 팝업 -->
+  <div id="syncModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="syncModalTitle">
+    <div class="modal-card">
+      <div class="row-between">
+        <div class="title-with-mascot">
+          <h3 id="syncModalTitle" style="margin:0;">PC·모바일 결과 동기화 설정</h3>
+        </div>
+        <button type="button" id="btnCloseSyncModal">닫기</button>
+      </div>
+      <div class="sub" style="margin-top:6px;">모든 PC·모바일에서 <strong>같은 동기화 코드</strong>를 입력하면 Firebase Firestore(<code>sr-test-sync</code>)에 결과가 공유됩니다.</div>
+      <div class="field">
+        <label for="syncRoomInput">가족/공용 동기화 코드</label>
+        <input type="text" id="syncRoomInput" placeholder="예: coffeelake-sr" autocomplete="off" />
+      </div>
+      <div class="row-between" style="margin-top:18px;">
+        <button type="button" id="btnSyncNow">지금 불러오기</button>
+        <button type="button" class="primary" id="btnSaveSyncRoom">저장 및 연결</button>
+      </div>
+    </div>
   </div>
 
   <!-- API 설정 팝업 -->
@@ -1031,6 +1055,7 @@
       const list = getHistory();
       list.unshift(partialResult);
       setHistory(list);
+      if (window.srCloud) window.srCloud.cloudSaveResult(partialResult);
       clearDraft();
 
       quizState = null;
@@ -1373,19 +1398,21 @@ Choices: ${JSON.stringify(choices)}`;
       localStorage.setItem(HISTORY_KEY, JSON.stringify(arr));
       $("historyCount").textContent = arr.length;
     }
-    function saveCurrentResult() {
+    async function saveCurrentResult() {
       if (!currentResult) return;
       const list = getHistory();
       list.unshift(currentResult);
       setHistory(list);
+      if (window.srCloud) await window.srCloud.cloudSaveResult(currentResult);
       viewingSavedId = currentResult.id;
       renderResultView(currentResult, true);
-      alert("결과가 저장되었습니다.");
+      alert("결과가 클라우드와 기기에 저장되었습니다.");
     }
-    function deleteResultById(id) {
+    async function deleteResultById(id) {
       if (!confirm("이 시험 기록을 삭제할까요?")) return;
       const next = getHistory().filter((item) => item.id !== id);
       setHistory(next);
+      if (window.srCloud) await window.srCloud.cloudDeleteResult(id);
       if (viewingSavedId === id) {
         viewingSavedId = null;
         openHistoryView();
@@ -1393,12 +1420,16 @@ Choices: ${JSON.stringify(choices)}`;
         renderHistoryList();
       }
     }
-    function openHistoryView() {
+    async function openHistoryView() {
       renderHistoryList();
       showView("viewHistory");
+      if (window.srCloud) {
+        const cloudItems = await window.srCloud.cloudLoadHistory();
+        renderHistoryList(cloudItems);
+      }
     }
-    function renderHistoryList() {
-      const list = getHistory();
+    window.renderHistoryList = function renderHistoryList(overrideList = null) {
+      const list = Array.isArray(overrideList) ? overrideList : getHistory();
       const box = $("historyList");
       box.innerHTML = "";
       if (!list.length) {
@@ -1475,10 +1506,11 @@ Choices: ${JSON.stringify(choices)}`;
     $("btnGoHomeFromResult").addEventListener("click", () => showView("viewHome"));
     $("btnGoHistoryFromResult").addEventListener("click", openHistoryView);
     $("btnGoHomeFromHistory").addEventListener("click", () => showView("viewHome"));
-    $("btnClearAllHistory").addEventListener("click", () => {
+    $("btnClearAllHistory").addEventListener("click", async () => {
       if (!confirm("저장된 모든 시험 기록을 삭제할까요?")) return;
       setHistory([]);
-      renderHistoryList();
+      if (window.srCloud) await window.srCloud.cloudClearAll();
+      renderHistoryList([]);
     });
 
     $("btnCloseReinforceModal").addEventListener("click", closeReinforceModal);
@@ -1488,5 +1520,145 @@ Choices: ${JSON.stringify(choices)}`;
     syncDraftBanner();
     checkConnection();
   </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getFirestore, collection, doc, setDoc, getDocs, deleteDoc, writeBatch
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBNwBtGfqXA7-0ZqO-HBh6ddt8s11ewgRE",
+      authDomain: "sr-test-sync.firebaseapp.com",
+      projectId: "sr-test-sync",
+      storageBucket: "sr-test-sync.firebasestorage.app",
+      messagingSenderId: "55744015514",
+      appId: "1:55744015514:web:05d46c5d2bd407c3d68323",
+      measurementId: "G-NBKJZ79NPV"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const ROOM_KEY = "sr_test_sync_room_v1";
+
+    function getRoomCode() {
+      return (localStorage.getItem(ROOM_KEY) || "coffeelake-sr").trim() || "coffeelake-sr";
+    }
+    function setRoomCode(code) {
+      const clean = (code || "coffeelake-sr").trim() || "coffeelake-sr";
+      localStorage.setItem(ROOM_KEY, clean);
+      return clean;
+    }
+    function setSyncPill(text, cls = "") {
+      const el = document.getElementById("syncStatus");
+      if (!el) return;
+      el.textContent = text;
+      el.className = "status-pill" + (cls ? " " + cls : "");
+    }
+    function roomResultsCol(roomCode) {
+      return collection(db, "sr_rooms", roomCode, "results");
+    }
+
+    async function cloudLoadHistory() {
+      const room = getRoomCode();
+      setSyncPill(`동기화 중 (${room})...`);
+      try {
+        const snap = await getDocs(roomResultsCol(room));
+        const items = [];
+        snap.forEach((d) => {
+          const data = d.data();
+          if (data && data.id) items.push(data);
+          else if (data) items.push({ id: d.id, ...data });
+        });
+        items.sort((a, b) => String(b.id || "").localeCompare(String(a.id || "")));
+        localStorage.setItem("sr_test_results_v2", JSON.stringify(items));
+        const countEl = document.getElementById("historyCount");
+        if (countEl) countEl.textContent = items.length;
+        setSyncPill(`클라우드 연결됨 · ${room}`, "ok");
+        return items;
+      } catch (err) {
+        console.warn("Firestore 조회 실패:", err);
+        setSyncPill("오프라인 캐시 모드", "warn");
+        try { return JSON.parse(localStorage.getItem("sr_test_results_v2") || "[]"); } catch { return []; }
+      }
+    }
+
+    async function cloudSaveResult(resultObj) {
+      const room = getRoomCode();
+      try {
+        await setDoc(doc(db, "sr_rooms", room, "results", resultObj.id), resultObj);
+        setSyncPill(`저장 완료 · ${room}`, "ok");
+        return true;
+      } catch (err) {
+        console.warn("Firestore 저장 실패:", err);
+        setSyncPill("로컬만 저장됨", "warn");
+        return false;
+      }
+    }
+
+    async function cloudDeleteResult(id) {
+      const room = getRoomCode();
+      try {
+        await deleteDoc(doc(db, "sr_rooms", room, "results", id));
+        setSyncPill(`삭제 완료 · ${room}`, "ok");
+        return true;
+      } catch (err) {
+        console.warn("Firestore 삭제 실패:", err);
+        setSyncPill("클라우드 삭제 실패", "warn");
+        return false;
+      }
+    }
+
+    async function cloudClearAll() {
+      const room = getRoomCode();
+      try {
+        const snap = await getDocs(roomResultsCol(room));
+        const batch = writeBatch(db);
+        snap.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+        setSyncPill(`전체 삭제 완료 · ${room}`, "ok");
+        return true;
+      } catch (err) {
+        console.warn("Firestore 전체 삭제 실패:", err);
+        setSyncPill("클라우드 삭제 실패", "warn");
+        return false;
+      }
+    }
+
+    window.srCloud = {
+      getRoomCode,
+      setRoomCode,
+      cloudLoadHistory,
+      cloudSaveResult,
+      cloudDeleteResult,
+      cloudClearAll
+    };
+
+    const syncModal = document.getElementById("syncModal");
+    const syncInput = document.getElementById("syncRoomInput");
+    document.getElementById("btnOpenSyncModal")?.addEventListener("click", () => {
+      syncInput.value = getRoomCode();
+      syncModal.classList.remove("hidden");
+    });
+    document.getElementById("btnCloseSyncModal")?.addEventListener("click", () => syncModal.classList.add("hidden"));
+    syncModal?.addEventListener("click", (e) => { if (e.target === syncModal) syncModal.classList.add("hidden"); });
+    document.getElementById("btnSaveSyncRoom")?.addEventListener("click", async () => {
+      const code = setRoomCode(syncInput.value);
+      syncModal.classList.add("hidden");
+      const items = await cloudLoadHistory();
+      if (typeof window.renderHistoryList === "function") window.renderHistoryList(items);
+      alert(`동기화 코드 '${code}'로 연결되었습니다.`);
+    });
+    document.getElementById("btnSyncNow")?.addEventListener("click", async () => {
+      const items = await cloudLoadHistory();
+      if (typeof window.renderHistoryList === "function") window.renderHistoryList(items);
+    });
+
+    // Initial cloud sync
+    cloudLoadHistory().then((items) => {
+      if (typeof window.renderHistoryList === "function") window.renderHistoryList(items);
+    });
+  </script>
+
 </body>
 </html>
